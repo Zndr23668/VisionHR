@@ -312,3 +312,189 @@ h1 em,h2 em { color:var(--purple);font-family:"DM Serif Display",Georgia,serif;f
     transition: none !important;
   }
 }
+
+
+/* More noticeable transitions, scroll reveals and live image movement */
+.hero, .approach-section, .retainer-section, .contact-section {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.hero::before,
+.approach-section::before,
+.retainer-section::before,
+.contact-section::before {
+  z-index: 0;
+  opacity: .95;
+}
+.hero::before {
+  width: 560px;
+  height: 560px;
+  right: -195px;
+  top: -310px;
+  border: 1px solid rgba(103,79,145,.22);
+  box-shadow: 0 0 0 24px rgba(103,79,145,.045), 0 0 0 55px rgba(103,79,145,.03), 0 0 0 92px rgba(103,79,145,.02);
+  animation: purple-drift 20s ease-in-out infinite alternate;
+}
+.approach-section::before,
+.contact-section::before {
+  width: 620px;
+  height: 620px;
+  right: -265px;
+  bottom: -385px;
+  border-color: rgba(232,222,244,.22);
+  box-shadow: 0 0 0 32px rgba(232,222,244,.045), 0 0 0 72px rgba(232,222,244,.027);
+  animation: purple-drift 24s ease-in-out infinite alternate-reverse;
+}
+.retainer-section::before {
+  width: 410px;
+  height: 410px;
+  right: -190px;
+  top: -210px;
+  border-color: rgba(103,79,145,.17);
+  box-shadow: 0 0 0 25px rgba(103,79,145,.035), 0 0 0 58px rgba(103,79,145,.024);
+  animation: purple-drift 28s ease-in-out infinite alternate;
+}
+.hero::after {
+  z-index: 0;
+  width: 260px;
+  height: 260px;
+  right: 32%;
+  bottom: -200px;
+  border: 1px solid rgba(103,79,145,.10);
+  border-radius: 50%;
+  background: transparent;
+}
+.hero > .container,
+.approach-section > .container,
+.retainer-section > .container,
+.contact-section > .container {
+  position: relative;
+  z-index: 1;
+}
+@keyframes purple-drift {
+  0% { transform: translate3d(0, 0, 0) rotate(-7deg) scale(.96); }
+  50% { transform: translate3d(-18px, 14px, 0) rotate(1deg) scale(1.015); }
+  100% { transform: translate3d(14px, -12px, 0) rotate(7deg) scale(1.04); }
+}
+
+/* The page stays readable without JavaScript; animation is only enabled after setup. */
+.motion-enabled [data-reveal] {
+  opacity: 0;
+  transform: translate3d(0, 34px, 0) scale(.985);
+  filter: blur(3px);
+  transition:
+    opacity .78s cubic-bezier(.2,.72,.2,1),
+    transform .78s cubic-bezier(.2,.72,.2,1),
+    filter .78s ease;
+  transition-delay: var(--reveal-delay, 0ms);
+  will-change: opacity, transform, filter;
+}
+.motion-enabled [data-reveal].is-visible {
+  opacity: 1;
+  transform: translate3d(0,0,0) scale(1);
+  filter: blur(0);
+}
+.motion-enabled .hero-copy-ready > * {
+  opacity: 0;
+  animation: hero-copy-in .78s cubic-bezier(.2,.72,.2,1) forwards;
+}
+.motion-enabled .hero-copy-ready > :nth-child(1) { animation-delay: .08s; }
+.motion-enabled .hero-copy-ready > :nth-child(2) { animation-delay: .18s; }
+.motion-enabled .hero-copy-ready > :nth-child(3) { animation-delay: .30s; }
+.motion-enabled .hero-copy-ready > :nth-child(4) { animation-delay: .42s; }
+.motion-enabled .hero-copy-ready > :nth-child(5) { animation-delay: .54s; }
+.motion-enabled .hero-visual-ready {
+  opacity: 0;
+  animation: hero-image-in 1.05s cubic-bezier(.2,.72,.2,1) .16s forwards;
+}
+@keyframes hero-copy-in {
+  from { opacity: 0; transform: translate3d(0,24px,0); }
+  to { opacity: 1; transform: translate3d(0,0,0); }
+}
+@keyframes hero-image-in {
+  from { opacity: 0; transform: translate3d(0,24px,0) scale(.97); clip-path: inset(0 0 12% 0); }
+  to { opacity: 1; transform: translate3d(0,0,0) scale(1); clip-path: inset(0 0 0 0); }
+}
+
+/* Slow zoom plus scroll-responsive movement on photography */
+.hero-visual,
+.about-visual { overflow: hidden; }
+.hero-visual img,
+.about-visual > img {
+  transform: translate3d(0,var(--scroll-shift,0px),0) scale(1.045);
+  transition: transform .9s cubic-bezier(.2,.72,.2,1), filter .65s ease;
+  will-change: transform;
+}
+.hero-visual img { animation: photo-breathe 14s ease-in-out infinite alternate; }
+.about-visual > img { animation: photo-breathe 18s ease-in-out infinite alternate-reverse; }
+@keyframes photo-breathe {
+  from { filter: saturate(.96); }
+  to { filter: saturate(1.08); }
+}
+.hero-visual:hover img,
+.about-visual:hover > img {
+  transform: translate3d(0,var(--scroll-shift,0px),0) scale(1.115);
+  filter: saturate(1.1);
+}
+
+/* More responsive tactile feedback */
+.button,
+.nav-cta,
+.button-secondary,
+.text-link,
+.footer-nav a,
+.primary-nav a {
+  transition:
+    color .22s ease,
+    background-color .22s ease,
+    border-color .22s ease,
+    box-shadow .28s ease,
+    transform .28s cubic-bezier(.2,.72,.2,1);
+}
+.button:hover,
+.nav-cta:hover { transform: translateY(-3px); box-shadow: 0 11px 24px rgba(53,36,83,.18); }
+.button:active,
+.nav-cta:active { transform: translateY(0) scale(.98); }
+.service-card,
+.insight-card {
+  transform: translateY(0);
+  transition:
+    transform .42s cubic-bezier(.2,.72,.2,1),
+    border-color .3s ease,
+    box-shadow .42s ease,
+    background-color .3s ease;
+}
+.service-card:hover,
+.insight-card:hover {
+  transform: translateY(-8px);
+  box-shadow: 0 20px 44px rgba(48,34,72,.12);
+}
+.service-icon {
+  transition: transform .4s cubic-bezier(.2,.72,.2,1), background-color .3s ease, color .3s ease;
+}
+.service-card:hover .service-icon { transform: translateY(-3px) rotate(-5deg); }
+.card-link b { display: inline-block; transition: transform .28s ease; }
+.service-card:hover .card-link b { transform: translate(4px,-3px); }
+.insight-card .text-link span { display: inline-block; }
+.insight-card:hover .text-link span { transform: translate(4px,-3px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .hero::before, .hero::after,
+  .approach-section::before, .retainer-section::before, .contact-section::before,
+  .hero-visual img, .about-visual > img {
+    animation: none !important;
+  }
+  .motion-enabled [data-reveal],
+  .motion-enabled .hero-copy-ready > *,
+  .motion-enabled .hero-visual-ready {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+    clip-path: none !important;
+    animation: none !important;
+  }
+  .button, .nav-cta, .service-card, .insight-card, .service-icon {
+    transition: none !important;
+  }
+}
