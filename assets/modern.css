@@ -621,3 +621,162 @@ h1 em,h2 em { color:var(--purple);font-family:"DM Serif Display",Georgia,serif;f
 @media (prefers-reduced-motion: reduce) {
   .gallery-card img { transition: none !important; }
 }
+
+
+/* Content restored from original VisionHR homepage */
+.firm-copy {
+  padding-top: 0;
+  border-top: 0;
+}
+.firm-copy p {
+  margin: 0 0 22px;
+  color: rgba(255,255,255,.82);
+  font-size: 14px;
+  line-height: 1.9;
+}
+.firm-copy p:last-child { margin-bottom: 0; }
+.retainer-includes .check {
+  flex-basis: 25px;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  font-size: 9px;
+  font-weight: 700;
+}
+.retainer-includes li { gap: 10px; }
+.retainer-includes strong { font-size: 12px; }
+.retainer-includes small { font-size: 10px; line-height: 1.7; }
+.retainer-includes ul { gap: 24px 22px; }
+.about-copy h2 { margin-bottom: 20px; font-size: clamp(32px,3.4vw,45px); line-height:1.15; }
+.about-highlights { align-items: start; }
+.about-highlights div { min-width: 0; }
+.about-highlights span { font-size: 10px; line-height: 1.55; }
+
+.clients-section { background: #fff; }
+.clients-grid {
+  display: grid;
+  grid-template-columns: repeat(5,minmax(0,1fr));
+  gap: 14px;
+}
+.client-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 17px;
+  border: 1px solid var(--line);
+  background: #fff;
+  transition: transform .35s cubic-bezier(.2,.72,.2,1), border-color .25s ease, box-shadow .35s ease;
+}
+.client-card:hover {
+  transform: translateY(-6px);
+  border-color: #cbbddd;
+  box-shadow: 0 16px 36px rgba(47,35,69,.09);
+}
+.client-logo {
+  display: grid;
+  place-items: center;
+  height: 94px;
+  margin: -1px -1px 16px;
+  padding: 12px;
+  background: #faf9fb;
+}
+.client-logo img {
+  width: 100%;
+  max-height: 76px;
+  object-fit: contain;
+  transition: transform .4s ease;
+}
+.client-card:hover .client-logo img { transform: scale(1.055); }
+.client-card h3 {
+  margin: 0 0 8px;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.35;
+  font-weight: 700;
+}
+.client-card p {
+  margin: 0 0 13px;
+  color: #777182;
+  font-size: 10px;
+  line-height: 1.65;
+}
+.client-card > span {
+  margin-top: auto;
+  color: var(--purple);
+  font-size: 10px;
+  font-weight: 700;
+}
+.testimonials-section { background: var(--lavender-light); }
+.testimonials-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.testimonial-card {
+  position: relative;
+  margin: 0;
+  padding: 30px 32px 28px;
+  border: 1px solid #e2dbea;
+  background: #fff;
+}
+.quote-mark {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--purple);
+  font-family: "DM Serif Display",Georgia,serif;
+  font-size: 46px;
+  line-height: .8;
+}
+.testimonial-card > p {
+  min-height: 76px;
+  margin: 0 0 22px;
+  color: #4e465b;
+  font-family: "DM Serif Display",Georgia,serif;
+  font-size: 20px;
+  line-height: 1.45;
+}
+.testimonial-card footer {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.testimonial-card footer strong { color: var(--ink); font-size: 11px; }
+.testimonial-card footer span { color: #81798c; font-size: 10px; }
+.insights-grid-three { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.insights-grid-three .insight-card { min-height: 280px; }
+.insight-card h3 { font-size: 17px; }
+.contact-details { border-top: 1px solid rgba(255,255,255,.25); }
+.contact-detail p { margin: 0; }
+.footer-main { grid-template-columns: 150px 1fr 2fr; align-items: start; }
+.footer-details {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 18px;
+}
+.footer-details > div { display: flex; flex-direction: column; gap: 6px; }
+.footer-details strong { color: #eee7f5; font-size: 10px; }
+.footer-details span,.footer-details a { color: rgba(255,255,255,.63); font-size: 9px; line-height: 1.6; }
+@media(max-width:1100px) {
+ .primary-nav { gap: 10px; font-size: 10px; }
+ .brand { width: 135px; }
+ .clients-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@media(max-width:760px) {
+ .primary-nav { top:71px; }
+ .clients-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+ .testimonials-grid,.insights-grid-three { grid-template-columns:1fr; }
+ .testimonial-card > p { min-height:0; }
+ .footer-main { grid-template-columns:1fr; }
+ .footer-details { grid-template-columns:1fr 1fr; }
+}
+@media(max-width:460px) {
+ .clients-grid { grid-template-columns:1fr; }
+ .client-card { display:grid; grid-template-columns:100px 1fr; column-gap:14px; align-items:start; }
+ .client-logo { grid-row:1 / span 3; width:100px; height:100px; margin:0; }
+ .client-card h3 { margin-top:3px; }
+ .client-card p { margin-bottom:5px; }
+ .client-card > span { margin-top:0; }
+ .footer-details { grid-template-columns:1fr; }
+}
