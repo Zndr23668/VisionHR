@@ -30,4 +30,21 @@
 
   const year = document.querySelector("#year");
   if (year) year.textContent = String(new Date().getFullYear());
+
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!reduceMotion && "IntersectionObserver" in window) {
+    const imageSections = document.querySelectorAll(".hero-visual, .about-visual");
+    imageSections.forEach((section) => section.classList.add("motion-ready"));
+
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-visible");
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.16, rootMargin: "0px 0px -28px 0px" });
+
+    imageSections.forEach((section) => observer.observe(section));
+  }
 })();
