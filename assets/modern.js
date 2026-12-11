@@ -53,6 +53,8 @@
       ".about-visual",
       ".about-copy",
       ".insight-card",
+      ".gallery-heading",
+      ".gallery-card",
       ".contact-copy",
       ".contact-detail"
     ].join(","));
