@@ -16,7 +16,16 @@
       toggle.setAttribute("aria-label", isOpen ? "Open navigation" : "Close navigation");
       nav.classList.toggle("is-open", !isOpen);
     });
-    nav.querySelectorAll("a").forEach((link) => link.addEventListener("click", closeMenu));
+    nav.querySelectorAll("a").forEach((link) => link.addEventListener("click", () => {
+      nav.querySelectorAll(".nav-dropdown[open]").forEach((dropdown) => dropdown.removeAttribute("open"));
+      closeMenu();
+    }));
+
+    document.addEventListener("click", (event) => {
+      if (!event.target.closest(".nav-dropdown")) {
+        nav.querySelectorAll(".nav-dropdown[open]").forEach((dropdown) => dropdown.removeAttribute("open"));
+      }
+    });
     document.addEventListener("click", (event) => {
       if (!nav.contains(event.target) && !toggle.contains(event.target)) closeMenu();
     });
