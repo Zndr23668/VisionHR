@@ -1,0 +1,20 @@
+{
+  "rewrites": [
+    {
+      "source": "/wp-admin/admin-ajax.php",
+      "destination": "https://visionshr.com/wp-admin/admin-ajax.php"
+    },
+    {
+      "source": "/wp-content/:path*",
+      "destination": "https://visionshr.com/wp-content/:path*"
+    },
+    {
+      "source": "/wp-includes/:path*",
+      "destination": "https://visionshr.com/wp-includes/:path*"
+    },
+    {
+      "source": "/wp-json/:path*",
+      "destination": "https://visionshr.com/wp-json/:path*"
+    }
+  ]
+}
