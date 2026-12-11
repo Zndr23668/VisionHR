@@ -24,17 +24,22 @@
       </a>
       <button class="menu-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="primary-nav"><span></span><span></span></button>
       <nav class="primary-nav" id="primary-nav" aria-label="Main navigation">
-        <a href="#top">Home</a>
+        <a class="nav-home" href="#top">Home</a>
         <a href="#about">About</a>
-        <a href="#services">Services</a>
-        <a href="#compliance">Compliance</a>
-        <a href="#recruiting">Recruiting</a>
-        <a href="#training">Training</a>
-        <a href="#investigations">Investigations</a>
-        <a href="#handbooks">Handbooks</a>
+        <details class="nav-dropdown">
+          <summary aria-haspopup="true">Services <span class="dropdown-chevron" aria-hidden="true">⌄</span></summary>
+          <div class="dropdown-panel">
+            <a class="dropdown-overview" href="#services">All services <span>↗</span></a>
+            <a href="#compliance">Compliance</a>
+            <a href="#recruiting">Recruiting</a>
+            <a href="#training">Training</a>
+            <a href="#investigations">Investigations</a>
+            <a href="#handbooks">Handbooks</a>
+          </div>
+        </details>
         <a href="#retainer">Retainer Program</a>
         <a href="#insights">News</a>
-        <a class="nav-cta" href="#contact">Contact Us</a>
+        <a class="nav-cta" href="#contact">Contact Us <span aria-hidden="true">↗</span></a>
       </nav>
     </div>
   </header>
