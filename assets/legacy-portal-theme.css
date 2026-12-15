@@ -1,0 +1,45 @@
+/* Old-site theme adaptation for the comparison demo. */
+:root{
+ --ink:#0A0D2A;--ink-soft:#45465c;--muted:#9697a1;
+ --purple:#71529f;--purple-deep:#5b48c9;--purple-dark:#40345f;
+ --lavender:#f3f1ff;--lavender-light:#F8F9FD;--paper:#F8F9FD;
+ --line:#D3D4E0;--white:#fff;--shadow:0 16px 38px rgba(10,13,42,.09);
+ --bp-ink:#0A0D2A;--bp-muted:#77798b;--bp-line:#D3D4E0;--bp-purple:#71529f;--bp-deep:#5b48c9;--bp-paper:#F8F9FD;--bp-lilac:#f3f1ff;
+ --portal-ink:#0A0D2A;--portal-muted:#77798b;--portal-line:#D3D4E0;--portal-paper:#F8F9FD;--portal-purple:#71529f;--portal-deep:#5b48c9;--portal-lavender:#f3f1ff;
+ --crm-ink:#0A0D2A;--crm-muted:#77798b;--crm-line:#D3D4E0;--crm-purple:#71529f;--crm-deep:#5b48c9;--crm-paper:#F8F9FD;--crm-lilac:#f3f1ff;
+}
+html{scroll-behavior:smooth}
+body.backend-page,body.portal-page,body.crm-page{color:#0A0D2A;background:#F8F9FD;font-family:europa,"Segoe UI",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.backend-page h1,.backend-page h2,.backend-page h3,.portal-page h1,.portal-page h2,.portal-page h3,.crm-page h1,.crm-page h2,.crm-page h3{font-family:"sofia-pro","Segoe UI",Arial,sans-serif;letter-spacing:-.025em}
+.backend-page em,.portal-page em,.crm-page em{color:#71529f;font-family:Lora,Georgia,serif;font-weight:500}
+.backend-topbar,.portal-topbar,.crm-topbar{background:#fff;border-bottom:1px solid #D3D4E0;box-shadow:0 4px 18px rgba(10,13,42,.035)}
+.backend-brand-label,.portal-brand-label,.crm-brand-label{color:#71529f;letter-spacing:.13em}
+.backend-top-actions a,.portal-header-actions a,.crm-top-actions a{color:#71529f}
+.backend-login-intro,.login-intro,.crm-login-intro{background:linear-gradient(140deg,#71529f 0%,#57427f 58%,#40345f 100%)}
+.backend-login-intro:before,.login-intro:before,.crm-login-intro:before{border-color:rgba(255,255,255,.12)}
+.backend-login-intro .backend-eyebrow,.login-intro .portal-eyebrow,.crm-login-intro .crm-eyebrow{color:#fff}
+.backend-login-points>div>span,.crm-login-points>div>span{color:#fff;background:rgba(0,186,201,.18);border-color:rgba(0,186,201,.42)}
+.backend-login-foot i,.crm-login-foot i{background:#00BAC9}
+.backend-login-icon,.login-lock,.crm-login-icon{color:#71529f;background:#f3f1ff}
+.backend-login-card,.login-card,.crm-login-card{border:1px solid #D3D4E0;border-radius:4px;box-shadow:0 18px 44px rgba(10,13,42,.09)}
+.backend-login-heading h2,.login-card-heading h2,.crm-login-heading h2{color:#0A0D2A}
+.backend-primary-button,.portal-primary-button,.crm-primary-button,.backend-demo-button,.demo-login-button{color:#fff;background:#71529f;border-radius:2px;box-shadow:none}
+.backend-primary-button:hover,.portal-primary-button:hover,.crm-primary-button:hover,.backend-demo-button:hover,.demo-login-button:hover{background:#5b48c9}
+.backend-secondary-button,.crm-secondary-button,.outline-wide-button{border-radius:2px}
+.backend-field,.field-wrap,.crm-field{border-color:#D3D4E0;border-radius:2px;background:#fff}
+.backend-field:focus-within,.field-wrap:focus-within,.crm-field:focus-within{border-color:#71529f;box-shadow:0 0 0 3px rgba(113,82,159,.10)}
+.backend-sidebar,.portal-sidebar,.crm-sidebar{background:#fff;border-right:1px solid #D3D4E0}
+.sidebar-brand span,.crm-sidebar-brand span{color:#71529f}
+.backend-nav-item,.side-nav-item,.crm-nav-item{color:#55566b;border-radius:2px}
+.backend-nav-item:hover,.side-nav-item:hover,.crm-nav-item:hover{background:#f8f7fc;color:#71529f}
+.backend-nav-item.is-active,.side-nav-item.is-active,.crm-nav-item.is-active{color:#71529f;background:#f3f1ff}
+.backend-nav-item.is-active:before,.side-nav-item.is-active:before,.crm-nav-item.is-active:before{background:#00BAC9}
+.backend-nav-item.is-active .nav-symbol,.side-nav-item.is-active>span,.crm-nav-item.is-active>span{color:#71529f}
+.backend-stat-card,.backend-panel-card,.portal-card,.crm-card,.crm-table-card{border:1px solid #D3D4E0;border-radius:3px;box-shadow:0 8px 22px rgba(10,13,42,.045);background:#fff}
+.backend-card-heading h2,.card-title-row h2,.portal-card h2,.crm-card-heading h2{color:#0A0D2A}
+.backend-card-heading,.card-title-row,.crm-card-heading{border-color:#D3D4E0}
+.backend-avatar,.user-avatar,.crm-avatar{background:#f3f1ff;color:#71529f}
+.backend-user-chip,.portal-user-chip,.crm-user-chip{color:#0A0D2A}
+.backend-page input:focus,.backend-page select:focus,.backend-page textarea:focus,.portal-page input:focus,.portal-page select:focus,.portal-page textarea:focus,.crm-page input:focus,.crm-page select:focus,.crm-page textarea:focus{border-color:#71529f;outline-color:#71529f}
+.backend-page .backend-login-area,.portal-page .login-form-area,.crm-page .crm-login-area{background:#F8F9FD}
+@media(max-width:760px){.backend-topbar,.portal-topbar,.crm-topbar{padding-inline:18px}.backend-brand-label,.portal-brand-label,.crm-brand-label{font-size:10px}}

@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#71529f">
+  <meta name="description" content="Secure client portal for Visions Human Resource Services.">
+  <title>Client Portal | Visions Human Resource Services</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/modern.css">
+  <link rel="stylesheet" href="/assets/client-portal.css">
+  <link rel="stylesheet" href="/assets/legacy-portal-theme.css">
+  <link rel="icon" href="/wp-content/uploads/2026/05/New-Logo.png">
+</head>
+<body class="portal-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="portal-topbar">
+    <a class="portal-brand" href="/" aria-label="Visions Human Resource Services home">
+      <img src="/wp-content/uploads/2026/05/New-Logo.png" alt="Visions Human Resource Services">
+      <span class="portal-brand-divider"></span>
+      <span class="portal-brand-label">CLIENT PORTAL</span>
+    </a>
+    <div class="portal-header-actions" id="login-header-actions">
+      <span class="portal-help-text">Need assistance?</span>
+      <a href="/contact-us/">Contact Visions <span aria-hidden="true">↗</span></a>
+      <a class="portal-back-link" href="/">Back to website</a>
+    </div>
+    <div class="portal-header-actions portal-account-actions" id="dashboard-header-actions" hidden>
+      <span class="demo-status"><i></i> Demo account</span>
+      <div class="portal-user-chip"><span class="user-avatar">AM</span><span><strong>Alex Morgan</strong><small>Client administrator</small></span></div>
+      <button class="text-button" id="header-logout" type="button">Sign out</button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="login-view" id="login-view">
+      <div class="login-intro">
+        <div class="login-intro-inner">
+          <p class="portal-eyebrow"><span></span> VISIONS HUMAN RESOURCE SERVICES</p>
+          <h1>Your HR support,<br><em>all in one place.</em></h1>
+          <p class="login-intro-copy">A simple place to stay connected with your Visions HR team, review shared resources, and keep track of your support.</p>
+          <div class="login-benefits">
+            <div><span class="benefit-icon">✓</span><span><strong>Your HR relationship</strong><small>Keep your company and contact details close.</small></span></div>
+            <div><span class="benefit-icon">▤</span><span><strong>Shared documents</strong><small>See files and resources prepared for your business.</small></span></div>
+            <div><span class="benefit-icon">↗</span><span><strong>Support requests</strong><small>Keep questions and follow-ups organized.</small></span></div>
+          </div>
+          <div class="login-intro-footer"><span class="intro-line"></span> SUPPORTING BETTER WORKPLACES</div>
+        </div>
+        <div class="login-decoration login-decoration-one"></div>
+        <div class="login-decoration login-decoration-two"></div>
+      </div>
+
+      <div class="login-form-area">
+        <div class="login-card">
+          <div class="login-card-heading">
+            <span class="login-lock">⌑</span>
+            <p class="portal-eyebrow"><span></span> CLIENT ACCESS</p>
+            <h2>Welcome back.</h2>
+            <p>Sign in to view your Visions client portal.</p>
+          </div>
+          <form id="login-form" novalidate>
+            <label for="client-email">Email address</label>
+            <div class="field-wrap"><span class="field-icon">✉</span><input id="client-email" name="email" type="email" autocomplete="username" value="alex@northstarmfg.com" placeholder="you@company.com" required></div>
+            <label for="client-password">Password</label>
+            <div class="field-wrap"><span class="field-icon">◇</span><input id="client-password" name="password" type="password" autocomplete="current-password" value="Welcome2026" placeholder="Enter your password" required><button class="password-toggle" id="password-toggle" type="button" aria-label="Show password">Show</button></div>
+            <div class="login-options"><label class="remember-option"><input type="checkbox" checked> <span>Remember me</span></label><a href="#" id="forgot-password">Forgot password?</a></div>
+            <p class="login-error" id="login-error" role="alert" hidden>Please enter an email address and password to continue.</p>
+            <button class="portal-primary-button login-submit" type="submit">Sign in to your portal <span aria-hidden="true">→</span></button>
+          </form>
+          <div class="demo-access">
+            <div class="demo-access-heading"><span>DEMO ACCESS</span><i></i></div>
+            <p>This is a preview using sample client information. No real account is required.</p>
+            <button class="demo-login-button" id="demo-login" type="button">Enter demo client portal <span aria-hidden="true">↗</span></button>
+          </div>
+          <p class="login-security-note"><span>◇</span> Portal preview · No information is sent or saved</p>
+        </div>
+        <p class="login-footnote">© <span id="portal-year">2026</span> Visions Human Resource Services. All rights reserved.</p>
+      </div>
+    </section>
+
+    <section class="dashboard-view" id="dashboard-view" hidden>
+      <div class="dashboard-layout">
+        <aside class="portal-sidebar">
+          <div class="sidebar-client">
+            <div class="company-avatar">N</div>
+            <div><strong>Northstar Manufacturing</strong><small>Client workspace</small></div>
+          </div>
+          <p class="sidebar-label">WORKSPACE</p>
+          <nav class="portal-side-nav" aria-label="Client portal sections">
+            <button class="side-nav-item is-active" type="button" data-page="overview"><span>⌂</span> Overview</button>
+            <button class="side-nav-item" type="button" data-page="profile"><span>◎</span> My profile</button>
+            <button class="side-nav-item" type="button" data-page="services"><span>▦</span> Services &amp; plan</button>
+            <button class="side-nav-item" type="button" data-page="documents"><span>▤</span> Documents <i class="nav-count">4</i></button>
+            <button class="side-nav-item" type="button" data-page="support"><span>✉</span> Support requests <i class="nav-count nav-count-soft">2</i></button>
+          </nav>
+          <div class="sidebar-help">
+            <div class="help-icon">?</div>
+            <strong>Need a hand?</strong>
+            <p>Your Visions team is here to help with your HR needs.</p>
+            <a href="/contact-us/">Contact the team <span>↗</span></a>
+          </div>
+          <div class="sidebar-demo-note"><span></span> Demonstration workspace</div>
+        </aside>
+
+        <div class="dashboard-main">
+          <div class="dashboard-mobile-heading">
+            <span class="mobile-company-avatar">N</span>
+            <div><strong>Northstar Manufacturing</strong><small>Client workspace</small></div>
+          </div>
+          <section class="portal-page-panel is-current" data-panel="overview">
+            <div class="dashboard-welcome">
+              <div><p class="portal-eyebrow"><span></span> CLIENT OVERVIEW</p><h1>Good morning, Alex.</h1><p>Here’s an overview of your HR support and activity with Visions.</p></div>
+              <span class="demo-pill"><i></i> Sample client profile</span>
+            </div>
+            <div class="overview-stats">
+              <article class="overview-stat"><div class="stat-icon stat-purple">▦</div><div><small>Current service plan</small><strong>HR Retainer</strong><span class="stat-status"><i></i> Active</span></div></article>
+              <article class="overview-stat"><div class="stat-icon stat-blue">✉</div><div><small>Open support requests</small><strong>2 <span class="stat-subtext">requests</span></strong><span class="stat-caption">1 awaiting response</span></div></article>
+              <article class="overview-stat"><div class="stat-icon stat-sand">▤</div><div><small>Shared documents</small><strong>4 <span class="stat-subtext">files</span></strong><span class="stat-caption">Updated recently</span></div></article>
+            </div>
+            <div class="dashboard-content-grid">
+              <div class="dashboard-main-column">
+                <article class="portal-card relationship-card">
+                  <div class="card-title-row"><div><p class="portal-eyebrow"><span></span> YOUR VISIONS TEAM</p><h2>Your HR relationship</h2></div><span class="active-tag"><i></i> Active</span></div>
+                  <div class="advisor-row"><div class="advisor-avatar">JG</div><div class="advisor-info"><strong>Janet Giannetta</strong><span>Your HR advisor</span><small>Visions Human Resource Services</small></div><a class="round-arrow" href="/contact-us/" aria-label="Contact Visions">↗</a></div>
+                  <div class="relationship-details"><div><small>CLIENT COMPANY</small><strong>Northstar Manufacturing LLC</strong></div><div><small>CLIENT SINCE</small><strong>March 2024</strong></div><div><small>SERVICE PLAN</small><strong>HR Retainer Program</strong></div></div>
+                </article>
+                <article class="portal-card activity-card">
+                  <div class="card-title-row"><div><p class="portal-eyebrow"><span></span> LATEST UPDATES</p><h2>Recent activity</h2></div><button type="button" class="subtle-action" data-go="support">View requests <span>→</span></button></div>
+                  <div class="activity-list" id="activity-list">
+                    <div class="activity-item"><span class="activity-marker marker-purple">▤</span><div><strong>Employee handbook review shared</strong><p>Your updated handbook review document is ready for reference.</p><small>December 9, 2026 <span>·</span> Documents</small></div></div>
+                    <div class="activity-item"><span class="activity-marker marker-blue">✉</span><div><strong>HR policy question received</strong><p>Your question about the attendance policy was received by the Visions team.</p><small>December 8, 2026 <span>·</span> Support request</small></div></div>
+                    <div class="activity-item"><span class="activity-marker marker-sand">✓</span><div><strong>Quarterly HR check-in completed</strong><p>Your quarterly review has been marked as completed.</p><small>December 2, 2026 <span>·</span> HR Retainer</small></div></div>
+                  </div>
+                </article>
+              </div>
+              <div class="dashboard-side-column">
+                <article class="portal-card profile-summary-card">
+                  <div class="card-title-row"><div><p class="portal-eyebrow"><span></span> ACCOUNT CONTACT</p><h2>Your profile</h2></div><button class="icon-text-action" type="button" data-go="profile">Edit ↗</button></div>
+                  <div class="profile-person"><span class="profile-avatar">AM</span><div><strong>Alex Morgan</strong><small>Client Administrator</small></div></div>
+                  <div class="profile-fields"><div><small>EMAIL ADDRESS</small><span>alex@northstarmfg.com</span></div><div><small>PHONE</small><span>(845) 555-0184</span></div><div><small>COMPANY</small><span>Northstar Manufacturing LLC</span></div></div>
+                  <button class="outline-wide-button" type="button" data-go="profile">View client profile <span>→</span></button>
+                </article>
+                <article class="portal-card plan-card">
+                  <p class="portal-eyebrow"><span></span> YOUR SERVICE PLAN</p>
+                  <div class="plan-card-heading"><span class="plan-icon">✳</span><div><strong>HR Retainer Program</strong><small>Ongoing HR guidance</small></div></div>
+                  <div class="plan-divider"></div>
+                  <div class="plan-meta"><span>Plan status</span><strong><i></i> Active</strong></div>
+                  <div class="plan-meta"><span>Next check-in</span><strong>January 12, 2027</strong></div>
+                  <button class="text-link-button" type="button" data-go="services">View plan details <span>→</span></button>
+                </article>
+              </div>
+            </div>
+          </section>
+
+          <section class="portal-page-panel" data-panel="profile">
+            <div class="subpage-heading"><p class="portal-eyebrow"><span></span> ACCOUNT DETAILS</p><h1>My profile</h1><p>Review the contact and company information associated with your client workspace.</p></div>
+            <div class="profile-page-grid">
+              <article class="portal-card profile-detail-card"><div class="profile-detail-heading"><span class="profile-avatar profile-avatar-large">AM</span><div><h2>Alex Morgan</h2><p>Client Administrator · Northstar Manufacturing LLC</p></div></div><div class="detail-section-title">CONTACT INFORMATION <span>DEMO DETAILS</span></div><div class="detail-grid"><div><small>FULL NAME</small><strong>Alex Morgan</strong></div><div><small>ROLE</small><strong>Client Administrator</strong></div><div><small>EMAIL ADDRESS</small><strong>alex@northstarmfg.com</strong></div><div><small>PHONE NUMBER</small><strong>(845) 555-0184</strong></div></div><div class="detail-section-title">COMPANY INFORMATION</div><div class="detail-grid"><div><small>COMPANY NAME</small><strong>Northstar Manufacturing LLC</strong></div><div><small>INDUSTRY</small><strong>Manufacturing</strong></div><div><small>BUSINESS ADDRESS</small><strong>Newburgh, NY 12550</strong></div><div><small>CLIENT SINCE</small><strong>March 2024</strong></div></div><p class="mock-inline-note">This preview shows sample information. Profile editing will be connected when client accounts and data storage are added.</p></article>
+              <article class="portal-card profile-advisor-card"><p class="portal-eyebrow"><span></span> YOUR HR CONTACT</p><div class="advisor-avatar advisor-avatar-large">JG</div><h2>Janet Giannetta</h2><p>Visions HR Advisor</p><a class="outline-wide-button" href="/contact-us/">Contact Visions <span>↗</span></a></article>
+            </div>
+          </section>
+
+          <section class="portal-page-panel" data-panel="services">
+            <div class="subpage-heading"><p class="portal-eyebrow"><span></span> YOUR ENGAGEMENT</p><h1>Services &amp; plan</h1><p>A summary of the HR services included in your sample client engagement.</p></div>
+            <article class="portal-card current-plan-card"><div class="current-plan-top"><div><span class="active-tag"><i></i> Active plan</span><h2>HR Retainer Program</h2><p>Ongoing HR support and guidance for your business.</p></div><span class="large-plan-icon">✳</span></div><div class="plan-information-grid"><div><small>CLIENT SINCE</small><strong>March 2024</strong></div><div><small>PLAN TYPE</small><strong>Ongoing retainer</strong></div><div><small>HR ADVISOR</small><strong>Janet Giannetta</strong></div><div><small>NEXT CHECK-IN</small><strong>January 12, 2027</strong></div></div></article>
+            <div class="service-includes-heading"><h2>Included support</h2><p>Services available through the retainer program.</p></div>
+            <div class="service-includes-grid">
+              <article class="service-include-card"><span>01</span><div><strong>Unlimited Q&amp;A</strong><p>Phone and email guidance for everyday HR questions and employee relations matters.</p></div></article>
+              <article class="service-include-card"><span>02</span><div><strong>HR Compliance Check-Up</strong><p>Review of employee files, workplace practices, and regulatory requirements.</p></div></article>
+              <article class="service-include-card"><span>03</span><div><strong>Employee Handbook &amp; Updates</strong><p>Handbook preparation, policy updates, and company-specific guidance.</p></div></article>
+              <article class="service-include-card"><span>04</span><div><strong>Harassment Prevention Training</strong><p>Training resources, employee acknowledgments, and supporting materials.</p></div></article>
+              <article class="service-include-card"><span>05</span><div><strong>HR Forms &amp; Templates</strong><p>Common employee forms, job documents, and performance resources.</p></div></article>
+              <article class="service-include-card"><span>06</span><div><strong>Employee Classification Analysis</strong><p>Support reviewing employee and independent contractor classifications.</p></div></article>
+            </div>
+          </section>
+
+          <section class="portal-page-panel" data-panel="documents">
+            <div class="subpage-heading"><p class="portal-eyebrow"><span></span> SHARED RESOURCES</p><h1>Documents</h1><p>Files and resources shared with your company by the Visions team.</p></div>
+            <div class="document-toolbar"><div><strong>Shared with your company</strong><span>4 sample files</span></div><span class="documents-filter">All documents⌄</span></div>
+            <div class="documents-list">
+              <article class="document-row"><span class="file-icon file-pdf">PDF</span><div class="document-info"><strong>Employee Handbook – Review Copy</strong><small>Shared by Janet Giannetta · December 9, 2026</small></div><span class="file-size">1.8 MB</span><button class="document-action" type="button" data-document="Employee Handbook – Review Copy">View <span>↗</span></button></article>
+              <article class="document-row"><span class="file-icon file-doc">DOC</span><div class="document-info"><strong>Workplace Policy Checklist</strong><small>Shared by Visions HR · December 5, 2026</small></div><span class="file-size">248 KB</span><button class="document-action" type="button" data-document="Workplace Policy Checklist">View <span>↗</span></button></article>
+              <article class="document-row"><span class="file-icon file-pdf">PDF</span><div class="document-info"><strong>Quarterly HR Check-In Summary</strong><small>Shared by Janet Giannetta · December 2, 2026</small></div><span class="file-size">964 KB</span><button class="document-action" type="button" data-document="Quarterly HR Check-In Summary">View <span>↗</span></button></article>
+              <article class="document-row"><span class="file-icon file-xls">XLS</span><div class="document-info"><strong>Training Attendance Tracker</strong><small>Shared by Visions HR · November 28, 2026</small></div><span class="file-size">112 KB</span><button class="document-action" type="button" data-document="Training Attendance Tracker">View <span>↗</span></button></article>
+            </div>
+            <p class="mock-inline-note">Document names and details are sample content. File storage and downloads will be connected in a later phase.</p>
+          </section>
+
+          <section class="portal-page-panel" data-panel="support">
+            <div class="subpage-heading"><p class="portal-eyebrow"><span></span> STAY CONNECTED</p><h1>Support requests</h1><p>Keep track of questions and follow-ups with your Visions HR team.</p></div>
+            <div class="support-layout">
+              <div class="support-requests-list">
+                <div class="card-title-row"><div><h2>Your requests</h2><p>Sample requests for this client account.</p></div><span class="requests-count">2 open</span></div>
+                <article class="request-row"><div class="request-row-top"><span class="request-id">VR-1048</span><span class="request-status status-review">In review</span></div><h3>Attendance policy clarification</h3><p>Question about updating the attendance and time-off policy.</p><small>Submitted December 8, 2026</small></article>
+                <article class="request-row"><div class="request-row-top"><span class="request-id">VR-1043</span><span class="request-status status-waiting">Awaiting response</span></div><h3>Employee classification question</h3><p>Request for guidance on an employee role classification.</p><small>Submitted December 3, 2026</small></article>
+              </div>
+              <form class="portal-card new-request-card" id="request-form"><p class="portal-eyebrow"><span></span> NEW QUESTION</p><h2>How can we help?</h2><p>Send a question to your Visions HR team.</p><label for="request-topic">Topic</label><select id="request-topic" required><option value="">Choose a topic</option><option>Employee relations</option><option>Compliance</option><option>Recruiting</option><option>Training</option><option>Handbook or policy</option><option>Other HR question</option></select><label for="request-message">Your question</label><textarea id="request-message" rows="4" placeholder="Tell us a little about what you need help with..." required></textarea><button class="portal-primary-button" type="submit">Submit demo request <span>→</span></button><small class="form-demo-note">Preview only. This will not send a real request.</small></form>
+            </div>
+          </section>
+
+          <footer class="dashboard-footer"><span>© 2026 Visions Human Resource Services</span><span>Client Portal Preview · <a href="/">Main website</a></span></footer>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="portal-toast" id="portal-toast" role="status" aria-live="polite"></div>
+  <div class="preview-modal-backdrop" id="preview-modal" hidden>
+    <div class="preview-modal" role="dialog" aria-modal="true" aria-labelledby="preview-modal-title">
+      <button class="modal-close" id="modal-close" type="button" aria-label="Close">×</button>
+      <span class="modal-file-icon">▤</span>
+      <p class="portal-eyebrow"><span></span> DOCUMENT PREVIEW</p>
+      <h2 id="preview-modal-title">Sample document</h2>
+      <p>This is a sample document entry for the portal design. Secure file access will be connected in a later phase.</p>
+      <button class="portal-primary-button" id="modal-ok" type="button">Got it</button>
+    </div>
+  </div>
+  <script src="/assets/client-portal.js" defer></script>
+</body>
+</html>
