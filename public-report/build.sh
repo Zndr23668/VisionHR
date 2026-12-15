@@ -3,6 +3,7 @@ set -euo pipefail
 
 SOURCE="https://sb-3enziqe4wj0z.vercel.run"
 mkdir -p dist
+cp index.html dist/index.html
 
 curl --fail --location --silent --show-error --retry 3 "$SOURCE/VisionHR_Original_Modern_Website_Comparison_Report.pdf" -o dist/VisionHR_Original_Modern_Website_Comparison_Report.pdf
 curl --fail --location --silent --show-error --retry 3 "$SOURCE/VisionHR_Original_Modern_Website_Comparison_Report.docx" -o dist/VisionHR_Original_Modern_Website_Comparison_Report.docx
