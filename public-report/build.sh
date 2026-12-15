@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SOURCE="https://sb-3enziqe4wj0z.vercel.run"
+SOURCE="https://visionhr-public-report.vercel.app"
 mkdir -p dist
 cp index.html dist/index.html
 
