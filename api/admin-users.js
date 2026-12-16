@@ -63,15 +63,22 @@ async function identifyCaller(request) {
   return { user, profile, token };
 }
 
-async function audit(actor, action, entityType, entityId, details) {
+async function audit(request, actor, action, entityType, entityId, details) {
   try {
+    const forwarded = request.headers.get("x-forwarded-for") || "";
+    const requestDetails = {
+      ip_address: (forwarded.split(",")[0].trim() || request.headers.get("x-real-ip") || "").slice(0, 80),
+      user_agent: (request.headers.get("user-agent") || "").slice(0, 500),
+      country: (request.headers.get("x-vercel-ip-country") || "").slice(0, 8),
+      city: (request.headers.get("x-vercel-ip-city") || "").slice(0, 120)
+    };
     await privilegedFetch("/rest/v1/admin_audit_log", "POST", {
       actor_id: actor.user.id,
       actor_email: actor.user.email || actor.profile.email,
       action,
       entity_type: entityType,
       entity_id: String(entityId || ""),
-      details: details || {}
+      details: { ...(details || {}), source_app: "admin", request: requestDetails }
     }, { Prefer: "return=minimal" });
   } catch (error) {
     console.error("VisionHR audit log write failed:", error?.message || "unknown error");
@@ -137,7 +144,7 @@ export default {
           { must_change_password: false },
           { Prefer: "return=minimal" }
         );
-        await audit(actor, "change_password", "admin_user", actor.user.id, {});
+        await audit(request, actor, "change_password", "admin_user", actor.user.id, {});
         return reply(200, { ok: true, message: "Password changed." });
       }
 
@@ -164,7 +171,7 @@ export default {
         await privilegedFetch("/rest/v1/admin_users?on_conflict=id", "POST", {
           id, email, full_name: fullName, role, status: "active", must_change_password: true
         }, { Prefer: "resolution=merge-duplicates,return=minimal" });
-        await audit(actor, "create_user", "admin_user", id, { email, role });
+        await audit(request, actor, "create_user", "admin_user", id, { email, role });
         return reply(201, {
           ok: true,
           user: { id, email, full_name: fullName, role, status: "active", must_change_password: true }
@@ -196,7 +203,7 @@ export default {
           { must_change_password: true },
           { Prefer: "return=minimal" }
         );
-        await audit(actor, "manual_password_reset", "admin_user", id, { email: existing.email });
+        await audit(request, actor, "manual_password_reset", "admin_user", id, { email: existing.email });
         return reply(200, { ok: true, message: "Temporary password applied. The user must change it after sign-in." });
       }
 
@@ -218,7 +225,7 @@ export default {
           { role, status, ...(fullName ? { full_name: fullName } : {}) },
           { Prefer: "return=minimal" }
         );
-        await audit(actor, "update_user", "admin_user", id, { role, status });
+        await audit(request, actor, "update_user", "admin_user", id, { role, status });
         return reply(200, { ok: true, message: "User account updated." });
       }
 
