@@ -729,6 +729,10 @@ document.addEventListener("click", async event => {
   }
   const retry = event.target.closest("[data-retry-view]");
   if (retry) await renderView(retry.dataset.retryView);
+  const backup = event.target.closest("[data-create-backup]");
+  if (backup) await createBackup(backup);
+  const restore = event.target.closest("[data-restore-snapshot]");
+  if (restore) await restoreTimeMachine(restore.dataset.restoreSnapshot);
 });
 $("#setup-form").addEventListener("submit", handleSetup);
 $("#login-form").addEventListener("submit", handleLogin);
