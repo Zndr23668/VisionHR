@@ -253,7 +253,7 @@ $$;
 
 CREATE OR REPLACE FUNCTION private.can_access_client(p_client_id uuid)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
-AS $
+AS $$
   SELECT private.has_crm_access() OR EXISTS (
     SELECT 1
     FROM public.hr_client_portal_users p
