@@ -12,8 +12,6 @@
     '<a class="dropdown-overview" href="/our-services/">All services <span>↗</span></a><a href="/service-plus/">Retainer Program</a><a href="/startup-hr-consulting/">Startup &amp; HR Consulting</a><a href="/accounting-tax-help/">Accounting &amp; Tax Help</a><a href="/ai-integration/">AI Integration</a>',
     '</div></details><a href="/blog-list/">News</a>',
     '<a class="nav-portal" href="/client-portal/">Client Portal <span aria-hidden="true">↗</span></a>',
-    '<a class="nav-backend" href="/backend-portal/">Backend Portal <span aria-hidden="true">↗</span></a>',
-    '<a class="nav-crm" href="/visionhr-crm/">VisionHR CRM <span aria-hidden="true">↗</span></a>',
     '<a class="nav-cta" href="/contact-us/">Contact Us <span aria-hidden="true">↗</span></a></nav></div></header>'
   ].join('');
   const footerHtml = [
