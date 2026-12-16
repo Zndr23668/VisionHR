@@ -351,12 +351,21 @@ async function renderUsers() {
     '<div class="form-field"><label for="new-user-email">Email address</label><input id="new-user-email" name="email" type="email" required></div>' +
     '<div class="form-field"><label for="new-user-role">Role</label><select id="new-user-role" name="role"><option value="maintainer">Maintainer</option><option value="admin">Administrator</option><option value="editor">Editor</option><option value="author">Author</option><option value="client">Client</option></select></div>' +
     '<div class="form-field"><label for="new-user-password">Temporary password</label><input id="new-user-password" name="password" type="password" minlength="12" autocomplete="new-password" required><small class="muted">At least 12 characters. The user must change it on first sign-in.</small></div>' +
-    '<div class="form-field full"><label class="crm-access-option"><input name="crmAccess" type="checkbox"><span><strong>Grant CRM portal access</strong><small>Allow this account to sign in to the VisionHR CRM portal. You can change this later.</small></span></label></div>' +
+    '<div class="form-field full" data-crm-access-field><label class="crm-access-option"><input name="crmAccess" type="checkbox"><span><strong>Grant Client Management access</strong><small>Allow this staff account to open the VisionHR Client Management portal. Client logins use the separate Client Portal.</small></span></label></div>' +
     '</div><div class="form-actions"><button class="button primary" type="submit">Create account</button></div></form></section>' +
-    '<section class="table-panel"><div class="table-toolbar"><strong>Registered accounts</strong><span>' + users.length + ' accounts · Superadmin CRM access is permanent</span></div>' +
-    (users.length ? '<div class="table-scroll"><table class="data-table"><thead><tr><th>User</th><th>Role</th><th>Status</th><th>CRM portal</th><th>Password</th><th>Created</th><th>Actions</th></tr></thead><tbody>' + userRows + '</tbody></table></div>' :
+    '<section class="table-panel"><div class="table-toolbar"><strong>Registered accounts</strong><span>' + users.length + ' accounts · Superadmin access is permanent</span></div>' +
+    (users.length ? '<div class="table-scroll"><table class="data-table"><thead><tr><th>User</th><th>Role</th><th>Status</th><th>Client management</th><th>Password</th><th>Created</th><th>Actions</th></tr></thead><tbody>' + userRows + '</tbody></table></div>' :
     '<div class="empty-card" style="border:0;box-shadow:none"><div class="empty-icon">♙</div><h3>No user accounts yet</h3><p>There are no additional accounts in this workspace.</p></div>') +
     '</section>';
+  const roleSelect = $("#new-user-role");
+  const crmAccessField = $("[data-crm-access-field]");
+  const syncCrmAccessField = () => {
+    const isClient = roleSelect.value === "client";
+    crmAccessField.hidden = isClient;
+    if (isClient) crmAccessField.querySelector("input").checked = false;
+  };
+  roleSelect.addEventListener("change", syncCrmAccessField);
+  syncCrmAccessField();
   $("#create-user-form").addEventListener("submit", createUser);
 }
 async function renderSettings() {
