@@ -157,7 +157,8 @@ export default {
       const metaKey = META_PREFIX + id + ".json";
       const metadata = await readB2Json(metaKey);
       if (!metadata) return jsonReply(404, { ok: false, error: "Media asset not found." });
-      await deleteB2Object(metadata.object_path);
+      // Keep the binary object in B2 so a Time Machine restore can relink it.
+      // Removing the metadata hides it from the active media library without destroying the file.
       await deleteB2Object(metaKey);
       return jsonReply(200, { ok: true, id });
     } catch (error) {
