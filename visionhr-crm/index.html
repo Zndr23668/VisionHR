@@ -4,8 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#39265f">
-  <meta name="description" content="Secure VisionHR customer relationship management workspace.">
-  <title>VisionHR CRM | Secure workspace</title>
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Secure client management workspace for Visions Human Resource Services.">
+  <title>VisionHR Client Management | Secure workspace</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=DM+Serif+Display&display=swap" rel="stylesheet">
@@ -13,35 +14,35 @@
   <link rel="icon" href="/wp-content/uploads/2026/05/New-Logo.png">
 </head>
 <body>
-  <div id="loading-view" class="loading-view"><span class="spinner"></span><p>Connecting to VisionHR CRM</p></div>
+  <div id="loading-view" class="loading-view"><span class="spinner"></span><p>Connecting to VisionHR Client Management</p></div>
 
   <section id="login-view" class="auth-layout" hidden>
     <div class="auth-intro">
       <a class="auth-brand" href="/"><img src="/wp-content/uploads/2026/05/New-Logo.png" alt="Visions HR"></a>
       <p class="eyebrow">VISIONS HUMAN RESOURCE SERVICES</p>
-      <h1>Relationships<br>that move<br><em>business forward.</em></h1>
-      <p class="auth-lead">Your secure workspace for contacts, client companies, sales opportunities and follow-up activity.</p>
+      <h1>Better client care.<br><em>Stronger workplaces.</em></h1>
+      <p class="auth-lead">The internal workspace for managing HR outsourcing relationships, service delivery, client documents and support.</p>
       <div class="auth-feature-list">
-        <span><i>01</i> Contacts and companies</span>
-        <span><i>02</i> Opportunity pipeline</span>
-        <span><i>03</i> Tasks and relationship history</span>
+        <span><i>01</i> Client onboarding and offboarding</span>
+        <span><i>02</i> HR services and document approvals</span>
+        <span><i>03</i> Secure client support and file exchange</span>
       </div>
     </div>
     <div class="auth-card-wrap">
       <div class="auth-card">
         <span class="auth-icon">↗</span>
-        <p class="eyebrow">CRM PORTAL ACCESS</p>
+        <p class="eyebrow">STAFF CLIENT MANAGEMENT ACCESS</p>
         <h2>Welcome back.</h2>
-        <p class="muted">Sign in using the account created for you by a VisionHR administrator.</p>
+        <p class="muted">Sign in with the account assigned CRM / Client Management access by a VisionHR administrator.</p>
         <form id="login-form" class="stack-form">
           <label for="login-email">Email address</label>
           <input id="login-email" name="email" type="email" autocomplete="username" placeholder="name@company.com" required>
           <label for="login-password">Password</label>
           <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
           <p id="login-error" class="form-error" role="alert" hidden></p>
-          <button class="primary-button" type="submit">Sign in to CRM <span>→</span></button>
+          <button class="primary-button" type="submit">Sign in to client management <span>→</span></button>
         </form>
-        <div class="manual-help"><strong>Need access?</strong><p>Ask a VisionHR administrator to enable CRM access for your account in Admin Console → Users & access. New users cannot register themselves.</p></div>
+        <div class="manual-help"><strong>Need access?</strong><p>Ask a VisionHR administrator to enable Client Management access under Admin Console → Users & access. Superadmin access is permanent.</p></div>
       </div>
       <a class="back-to-site" href="/">← Back to the public website</a>
       <a class="back-to-site" href="/admin/">Open Admin Console</a>
@@ -53,7 +54,7 @@
       <span class="auth-icon">◇</span>
       <p class="eyebrow">ACCOUNT SECURITY</p>
       <h2>Change your temporary password</h2>
-      <p class="muted">An administrator issued a temporary password. Create your own password before entering the CRM.</p>
+      <p class="muted">An administrator issued a temporary password. Create your own password before entering client management.</p>
       <form id="password-form" class="stack-form">
         <label for="new-password">New password</label>
         <input id="new-password" type="password" minlength="12" autocomplete="new-password" required>
@@ -67,34 +68,37 @@
 
   <section id="workspace-view" class="workspace" hidden>
     <aside class="sidebar">
-      <a class="sidebar-brand" href="/"><img src="/wp-content/uploads/2026/05/New-Logo.png" alt="Visions HR"><span><strong>VISIONHR</strong><small>CRM WORKSPACE</small></span></a>
+      <a class="sidebar-brand" href="/"><img src="/wp-content/uploads/2026/05/New-Logo.png" alt="Visions HR"><span><strong>VISIONHR</strong><small>CLIENT MANAGEMENT</small></span></a>
       <div class="sidebar-divider"></div>
-      <p class="nav-group-title">RELATIONSHIPS</p>
-      <nav class="side-nav" aria-label="CRM navigation">
+      <p class="nav-group-title">CLIENT OPERATIONS</p>
+      <nav class="side-nav" aria-label="Client management">
         <button class="nav-item active" type="button" data-view="dashboard"><span class="nav-icon">⌂</span> Overview</button>
-        <button class="nav-item" type="button" data-view="contacts"><span class="nav-icon">♙</span> Leads & contacts</button>
-        <button class="nav-item" type="button" data-view="companies"><span class="nav-icon">▦</span> Companies</button>
-        <button class="nav-item" type="button" data-view="deals"><span class="nav-icon">◇</span> Opportunities</button>
-        <button class="nav-item" type="button" data-view="activities"><span class="nav-icon">◷</span> Activities & tasks</button>
-        <button class="nav-item" type="button" data-view="reports"><span class="nav-icon">▥</span> Reports</button>
+        <button class="nav-item" type="button" data-view="clients"><span class="nav-icon">♙</span> Client database</button>
+        <button class="nav-item" type="button" data-view="lifecycle"><span class="nav-icon">◷</span> Onboarding & offboarding</button>
+        <button class="nav-item" type="button" data-view="documents"><span class="nav-icon">▤</span> Documents & approvals</button>
+        <button class="nav-item" type="button" data-view="uploads"><span class="nav-icon">⇧</span> Incoming client files</button>
+        <button class="nav-item" type="button" data-view="support"><span class="nav-icon">✉</span> Support inbox</button>
+        <button class="nav-item" type="button" data-view="services"><span class="nav-icon">✧</span> HR services</button>
+        <button class="nav-item" type="button" data-view="activity"><span class="nav-icon">◴</span> Client activity</button>
       </nav>
       <div class="sidebar-bottom">
-        <div class="current-user"><span class="avatar" id="user-avatar">VH</span><span class="user-meta"><strong id="sidebar-user-name">CRM User</strong><small id="sidebar-user-role">CRM access</small></span><button id="signout-button" class="icon-button" type="button" aria-label="Sign out">↗</button></div>
+        <div class="current-user"><span class="avatar" id="user-avatar">VH</span><span class="user-meta"><strong id="sidebar-user-name">CRM User</strong><small id="sidebar-user-role">Client management</small></span><button id="signout-button" class="icon-button" type="button" aria-label="Sign out">↗</button></div>
         <a href="/admin/" class="site-link" id="admin-link">Open Admin Console <span>↗</span></a>
+        <a href="/client-portal/" class="site-link">Open Client Portal <span>↗</span></a>
         <a href="/" class="site-link">View public website <span>↗</span></a>
       </div>
     </aside>
     <div class="main-area">
       <header class="topbar">
-        <div class="mobile-brand"><img src="/wp-content/uploads/2026/05/New-Logo.png" alt="Visions HR"><span>VISIONHR CRM</span></div>
-        <div class="breadcrumbs"><span>VISIONHR</span><b>/</b><strong id="current-section">CRM</strong></div>
-        <div class="topbar-right"><span class="secure-pill"><i></i> Secure workspace</span><span class="topbar-name" id="topbar-user-name">CRM User</span></div>
+        <div class="mobile-brand"><img src="/wp-content/uploads/2026/05/New-Logo.png" alt="Visions HR"><span>VISIONHR CLIENT MANAGEMENT</span></div>
+        <div class="breadcrumbs"><span>VISIONHR</span><b>/</b><strong id="current-section">CLIENT OPERATIONS</strong></div>
+        <div class="topbar-right"><span class="secure-pill"><i></i> Secure staff workspace</span><span class="topbar-name" id="topbar-user-name">Staff User</span></div>
       </header>
       <main class="content-area">
-        <div class="page-heading"><div><p class="eyebrow" id="view-kicker">RELATIONSHIP MANAGEMENT</p><h1 id="view-title">Overview</h1><p id="view-description">Your customer relationships and opportunity pipeline.</p></div><div id="heading-actions" class="heading-actions"></div></div>
+        <div class="page-heading"><div><p class="eyebrow" id="view-kicker">CLIENT OPERATIONS</p><h1 id="view-title">Overview</h1><p id="view-description">Manage HR client relationships and service delivery.</p></div><div id="heading-actions" class="heading-actions"></div></div>
         <div id="view-content" aria-live="polite"></div>
       </main>
-      <footer class="workspace-footer"><span>VISIONHR CRM · PRIVATE BUSINESS WORKSPACE</span><span>Access managed by VisionHR administrators</span></footer>
+      <footer class="workspace-footer"><span>VISIONHR · CLIENT MANAGEMENT WORKSPACE</span><span>Client data is restricted by account access policies</span></footer>
     </div>
   </section>
 
