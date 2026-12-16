@@ -24,6 +24,10 @@ export default {
       }
 
       const body = await request.json();
+      if (body.action === "create_snapshot") {
+        const snapshot = await createSnapshot("time-machine", false);
+        return jsonReply(201, { ok: true, snapshot });
+      }
       if (body.action !== "restore" || body.confirmation !== "RESTORE") {
         return jsonReply(400, {
           ok: false,
