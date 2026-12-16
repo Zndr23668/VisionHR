@@ -109,7 +109,7 @@ export default {
       if (actor.error) return reply(actor.status, { ok: false, error: actor.error });
       const canManageUsers = ["superadmin", "admin"].includes(actor.profile.role);
       const canManageCrm = actor.profile.role === "superadmin" || actor.profile.crm_access === true;
-      if (request.method !== "GET" && !canManageUsers && !(request.method === "PATCH")) {
+      if (request.method === "POST" && !canManageUsers && !canManageCrm) {
         return reply(403, { ok: false, error: "You do not have permission to manage this account." });
       }
 
