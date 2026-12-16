@@ -36,7 +36,7 @@ export async function authenticateVisionHrRequest(request) {
   }
   const user = await authResponse.json();
   const query = new URLSearchParams({
-    select: "id,email,full_name,role,status",
+    select: "id,email,full_name,role,status,crm_access",
     id: "eq." + user.id,
     limit: "1"
   });
