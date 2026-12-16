@@ -19,7 +19,7 @@ export default {
       }
 
       if (request.method === "GET") {
-        const snapshots = await listSnapshots("website-backups/time-machine/");
+        const snapshots = await listSnapshots("website-backups/time-machine/", true);
         return jsonReply(200, { ok: true, snapshots });
       }
 
