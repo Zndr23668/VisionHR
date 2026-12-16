@@ -466,4 +466,46 @@ CREATE TRIGGER hr_support_message_bump_ticket
 AFTER INSERT ON public.hr_support_messages
 FOR EACH ROW EXECUTE FUNCTION private.bump_hr_ticket_on_message();
 
+
+CREATE TABLE IF NOT EXISTS public.hr_client_uploads (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  client_id uuid NOT NULL REFERENCES public.hr_clients(id) ON DELETE CASCADE,
+  file_path text NOT NULL,
+  file_name text NOT NULL,
+  mime_type text NOT NULL DEFAULT 'application/octet-stream',
+  size_bytes bigint,
+  description text NOT NULL DEFAULT '',
+  review_status text NOT NULL DEFAULT 'pending' CHECK (review_status IN ('pending','reviewed','accepted','rejected')),
+  uploaded_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  reviewed_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  reviewed_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS hr_client_uploads_client_idx ON public.hr_client_uploads(client_id,created_at DESC);
+ALTER TABLE public.hr_client_uploads ENABLE ROW LEVEL SECURITY;
+GRANT SELECT, INSERT, UPDATE ON public.hr_client_uploads TO authenticated;
+DROP POLICY IF EXISTS hr_client_uploads_select ON public.hr_client_uploads;
+CREATE POLICY hr_client_uploads_select ON public.hr_client_uploads FOR SELECT TO authenticated
+USING (private.has_crm_access() OR private.can_access_client(client_id));
+DROP POLICY IF EXISTS hr_client_uploads_insert ON public.hr_client_uploads;
+CREATE POLICY hr_client_uploads_insert ON public.hr_client_uploads FOR INSERT TO authenticated
+WITH CHECK (uploaded_by = (SELECT auth.uid()) AND private.can_access_client(client_id));
+DROP POLICY IF EXISTS hr_client_uploads_update ON public.hr_client_uploads;
+CREATE POLICY hr_client_uploads_update ON public.hr_client_uploads FOR UPDATE TO authenticated
+USING (private.has_crm_access()) WITH CHECK (private.has_crm_access());
+
+DROP POLICY IF EXISTS visionhr_client_files_staff_insert ON storage.objects;
+CREATE POLICY visionhr_client_files_staff_insert ON storage.objects
+FOR INSERT TO authenticated
+WITH CHECK (
+  bucket_id = 'visionhr-client-files'
+  AND (
+    private.has_crm_access()
+    OR (
+      (storage.foldername(name))[2] = 'client-uploads'
+      AND private.can_access_client_file(name)
+    )
+  )
+);
+
 COMMIT;
