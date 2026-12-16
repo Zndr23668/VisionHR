@@ -83,15 +83,21 @@ async function render(v){
  }catch(e){box.innerHTML='<div class="client-content-card"><span class="empty-symbol">!</span><h2>Could not load this section</h2><p>'+esc(e.message||"Please try again.")+'</p><button class="primary-button" data-retry>Try again</button></div>';}
 }
 async function overview(box){
- const [sv,docs,tickets,tasks,events]=await Promise.all([list("hr_client_services"),list("hr_client_documents"),list("hr_support_tickets","last_message_at"),list("hr_client_tasks","due_date"),list("hr_client_events")]);
- const activeSv=sv.filter(x=>x.status==="active").length;
+ const [sv,docs,tickets,tasks,events,catalogResult]=await Promise.all([
+  list("hr_client_services"),list("hr_client_documents"),list("hr_support_tickets","last_message_at"),
+  list("hr_client_tasks","due_date"),list("hr_client_events"),
+  supabase.from("hr_service_catalog").select("id,name,category").eq("is_active",true)
+ ]);
+ if(catalogResult.error)throw catalogResult.error;
+ const serviceMap=new Map((catalogResult.data||[]).map(x=>[x.id,x]));
+ const activeServices=sv.filter(x=>x.status==="active");
  const pending=docs.filter(x=>x.requires_signature&&["shared","viewed"].includes(x.status)).length;
  const open=tickets.filter(x=>!["resolved","closed"].includes(x.status)).length;
  const taskOpen=tasks.filter(x=>x.visible_to_client&&!["completed","cancelled"].includes(x.status)).length;
  $("#pending-doc-count").textContent=String(pending);$("#open-ticket-count").textContent=String(open);
  const recent=events.filter(x=>x.visible_to_client).slice(0,5);
- box.innerHTML='<div class="client-stats"><article><small>Active HR services</small><strong>'+activeSv+'</strong></article><article><small>Documents shared</small><strong>'+docs.filter(x=>x.status!=="draft"&&x.status!=="archived").length+'</strong></article><article><small>Needs your approval</small><strong>'+pending+'</strong></article><article><small>Open support requests</small><strong>'+open+'</strong></article></div>'+
- '<div class="client-panel-grid"><section class="client-panel"><div class="client-panel-head"><h3>Your HR services</h3><button data-client-view="services">View all →</button></div>'+(activeSv?'<div class="client-service-list">'+sv.filter(x=>x.status==="active").slice(0,4).map(x=>'<div><span>✓</span><strong>'+esc(x.service_name||"HR service")+'</strong></div>').join("")+'</div>':'<p class="client-muted">Your service list will appear here when Visions HR assigns your plan.</p>')+'</section>'+
+ box.innerHTML='<div class="client-stats"><article><small>Active HR services</small><strong>'+activeServices.length+'</strong></article><article><small>Documents shared</small><strong>'+docs.filter(x=>x.status!=="draft"&&x.status!=="archived").length+'</strong></article><article><small>Needs your approval</small><strong>'+pending+'</strong></article><article><small>Open support requests</small><strong>'+open+'</strong></article></div>'+
+ '<div class="client-panel-grid"><section class="client-panel"><div class="client-panel-head"><h3>Your HR services</h3><button data-client-view="services">View all →</button></div>'+(activeServices.length?'<div class="client-service-list">'+activeServices.slice(0,5).map(x=>{const service=serviceMap.get(x.service_id);return '<div><span>✓</span><strong>'+esc(service?.name||"HR service")+'</strong></div>';}).join("")+'</div>':'<p class="client-muted">Your service list will appear here when Visions HR assigns your plan.</p>')+'</section>'+
  '<section class="client-panel"><div class="client-panel-head"><h3>Action required</h3><button data-client-view="documents">Documents →</button></div>'+(pending?'<p class="client-action-note">'+pending+' document(s) need your review or signature.</p>':'<p class="client-muted">No pending document approvals.</p>')+(taskOpen?'<p class="client-action-note">'+taskOpen+' client task(s) or onboarding action(s) are open.</p>':'')+'</section></div>'+
  '<section class="client-panel"><div class="client-panel-head"><h3>Latest updates from your HR team</h3><button data-client-view="updates">See updates →</button></div>'+(recent.length?recent.map(x=>'<div class="client-update"><strong>'+esc(x.title)+'</strong><small>'+new Date(x.created_at).toLocaleString()+'</small><p>'+esc(x.description||"")+'</p></div>').join(""):'<p class="client-muted">Your team updates will appear here.</p>')+'</section>'+
  '<div class="client-help-strip"><div><strong>Need HR support?</strong><p>Send a question or request directly to your Visions HR team.</p></div><button class="primary-button" data-client-view="support">Open support inbox →</button></div>';
