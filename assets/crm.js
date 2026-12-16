@@ -14,6 +14,7 @@ const meta = {
   clients:["Client accounts","Onboard, support and offboard organizations receiving HR services.","CLIENT MANAGEMENT"],
   lifecycle:["Onboarding & offboarding","Coordinate client setup, ongoing deliverables and orderly service transitions.","SERVICE DELIVERY"],
   documents:["Documents & approvals","Share client-specific files, policies, agreements and signature requests.","DOCUMENT CONTROL"],
+  uploads:["Incoming client files","Review files securely submitted by clients through their portal.","SECURE FILE EXCHANGE"],
   support:["Support inbox","Manage client questions, requests and conversations from the client portal.","CLIENT SUPPORT"],
   services:["HR services","Maintain the services and capabilities available to your clients.","SERVICE CATALOG"],
   activity:["Client activity","Review lifecycle events and important client account changes.","ACCOUNT HISTORY"],
@@ -96,6 +97,7 @@ async function view(v){
   else if(v==="detail")await clientDetail();
   else if(v==="lifecycle")await lifecycle();
   else if(v==="documents")await documents();
+  else if(v==="uploads")await incomingUploads();
   else if(v==="support")await support();
   else if(v==="services")await serviceCatalog();
   else if(v==="activity")await activity();
@@ -311,6 +313,26 @@ async function createTicket(clientId){
  const body=window.prompt("Add the first internal note (optional)","");if(body){await supabase.from(table.messages).insert({ticket_id:r.data.id,sender_id:currentUser.id,sender_name:currentProfile.full_name||currentUser.email,body,is_internal:true});}
  toast("Support request created.");await ticketView(r.data.id);
 }
+
+async function incomingUploads(){
+ const [files,cs]=await Promise.all([rows("hr_client_uploads"),rows(table.clients,"legal_name",true)]);
+ const cmap=new Map(cs.map(x=>[x.id,x]));
+ $("#heading-actions").innerHTML='<button class="button" data-view-link="clients">Open client database</button>';
+ $("#view-content").innerHTML='<section class="table-panel"><div class="table-toolbar"><strong>Files submitted by clients</strong><div class="filter-row"><input type="search" data-search placeholder="Search client or file name"><select data-upload-filter><option value="">All review states</option><option value="pending">Pending review</option><option value="reviewed">Reviewed</option><option value="accepted">Accepted</option><option value="rejected">Rejected</option></select><span>'+files.filter(x=>x.review_status==="pending").length+' pending · '+files.length+' total</span></div></div>'+(files.length?'<div class="table-scroll"><table class="data-table"><thead><tr><th>Client</th><th>File</th><th>Description</th><th>Uploaded</th><th>Review state</th><th>Actions</th></tr></thead><tbody>'+files.map(x=>'<tr data-upload-row data-review="'+x.review_status+'" data-search-text="'+esc((x.file_name+" "+(cmap.get(x.client_id)?.legal_name||"")).toLowerCase())+'"><td><strong>'+esc(cmap.get(x.client_id)?.display_name||cmap.get(x.client_id)?.legal_name||"Unknown")+'</strong></td><td><strong>'+esc(x.file_name)+'</strong><small>'+esc(x.mime_type||"")+' · '+(x.size_bytes?Math.round(x.size_bytes/1024)+" KB":"size unknown")+'</small></td><td>'+esc(x.description||"—")+'</td><td>'+date(x.created_at)+'</td><td>'+badge(x.review_status)+'</td><td><div class="table-actions"><button class="small-button" data-client-upload-open="'+x.id+'">Open file</button><button class="small-button" data-client-upload-review="'+x.id+'" data-status="reviewed">Reviewed</button><button class="small-button" data-client-upload-review="'+x.id+'" data-status="accepted">Accept</button></div></td></tr>').join("")+'</tbody></table></div>':'<div class="mini-empty">No files have been submitted by clients. Client uploads will appear here for review.</div>')+'</section><div class="inline-note"><strong>Security:</strong> Files are stored in a private bucket. Only staff with client-management access and users linked to the relevant client account can retrieve them.</div>';
+}
+async function openClientUpload(id){
+ const r=await supabase.from("hr_client_uploads").select("*").eq("id",id).single();if(r.error)throw r.error;
+ const signed=await supabase.storage.from(BUCKET).createSignedUrl(r.data.file_path,600);if(signed.error)throw signed.error;
+ window.open(signed.data.signedUrl,"_blank","noopener");
+}
+async function reviewClientUpload(id,status){
+ const r=await supabase.from("hr_client_uploads").update({review_status:status,reviewed_by:currentUser.id,reviewed_at:new Date().toISOString()}).eq("id",id);
+ if(r.error)throw r.error;
+ await log("review_client_upload","hr_client_upload",id,{status});
+ toast("Client file marked "+status+".");
+ await incomingUploads();
+}
+
 async function activity(){
  const events=await rows(table.events);
  const cs=await rows(table.clients,"legal_name",true),map=new Map(cs.map(x=>[x.id,x]));
@@ -328,6 +350,8 @@ document.addEventListener("click",async e=>{
   const upload=e.target.closest("[data-new-document]");if(upload){await uploadDocument(upload.dataset.newDocument);return;}
   if(e.target.closest("[data-new-document-global]")){const cs=await rows(table.clients,"legal_name",true);if(!cs.length){toast("Add a client before uploading a client document.",true);return;}const choice=window.prompt("Enter the client name or exact client ID:\n"+cs.map(x=>x.display_name||x.legal_name).join("\n"));if(!choice)return;const c=cs.find(x=>x.id===choice||x.legal_name.toLowerCase()===choice.toLowerCase()||String(x.display_name).toLowerCase()===choice.toLowerCase());if(!c){toast("Client not found. Open the client account and upload from its Documents tab.",true);return;}await uploadDocument(c.id);return;}
   const doc=e.target.closest("[data-doc-open]");if(doc){await openDocument(doc.dataset.docOpen);return;}
+  const clientFile=e.target.closest("[data-client-upload-open]");if(clientFile){await openClientUpload(clientFile.dataset.clientUploadOpen);return;}
+  const fileReview=e.target.closest("[data-client-upload-review]");if(fileReview){await reviewClientUpload(fileReview.dataset.clientUploadReview,fileReview.dataset.status);return;}
   const task=e.target.closest("[data-task-status]");if(task&&task.tagName==="BUTTON"){await taskStatus(task.dataset.taskStatus);return;}
   const svc=e.target.closest("[data-service-toggle]");if(svc){await toggleService(svc.dataset.serviceToggle,svc.dataset.assignment,svc.dataset.next);return;}
   const addService=e.target.closest("[data-add-service]");if(addService){await serviceModal();return;}
@@ -342,7 +366,8 @@ document.addEventListener("change",e=>{
  if(e.target.matches("[data-client-filter]")){const v=e.target.value;$$("[data-client-row]").forEach(x=>x.hidden=!!v&&x.dataset.stage!==v);}
  if(e.target.matches("[data-phase-filter]")){$$("[data-phase]").forEach(x=>x.hidden=!!e.target.value&&x.dataset.phase!==e.target.value);}
  if(e.target.matches("[data-task-filter]")){$$("[data-task-status]").filter(x=>x.tagName==="TR").forEach(x=>x.hidden=!!e.target.value&&x.dataset.taskStatus!==e.target.value);}
- if(e.target.matches("[data-ticket-filter]")){$$("[data-ticket-status]").filter(x=>x.tagName==="TR").forEach(x=>x.hidden=!!e.target.value&&x.dataset.ticketStatus!==e.target.value);}
+ if(e.target.matches("[data-ticket-filter]")){$("[data-ticket-status]").filter(x=>x.tagName==="TR").forEach(x=>x.hidden=!!e.target.value&&x.dataset.ticketStatus!==e.target.value);}
+ if(e.target.matches("[data-upload-filter]")){$("[data-upload-row]").forEach(x=>x.hidden=!!e.target.value&&x.dataset.review!==e.target.value);}
 });
 document.addEventListener("input",e=>{
  if(!e.target.matches("[data-search]"))return;const q=e.target.value.toLowerCase().trim();
