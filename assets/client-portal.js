@@ -1,142 +1,125 @@
-(() => {
-  const loginView = document.getElementById("login-view");
-  const dashboardView = document.getElementById("dashboard-view");
-  const loginHeader = document.getElementById("login-header-actions");
-  const dashboardHeader = document.getElementById("dashboard-header-actions");
-  const loginForm = document.getElementById("login-form");
-  const emailInput = document.getElementById("client-email");
-  const passwordInput = document.getElementById("client-password");
-  const loginError = document.getElementById("login-error");
-  const toast = document.getElementById("portal-toast");
-  const modal = document.getElementById("preview-modal");
-  let toastTimer;
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/+esm";
 
-  const notify = (message) => {
-    toast.textContent = message;
-    toast.classList.add("is-visible");
-    window.clearTimeout(toastTimer);
-    toastTimer = window.setTimeout(() => toast.classList.remove("is-visible"), 3200);
-  };
+const $ = selector => document.querySelector(selector);
+let supabase;
+let user;
+let profile;
+let session;
 
-  const showDashboard = () => {
-    loginView.hidden = true;
-    dashboardView.hidden = false;
-    loginHeader.hidden = true;
-    dashboardHeader.hidden = false;
-    document.body.classList.add("is-portal-logged-in");
-    window.scrollTo({ top: 0, behavior: "smooth" });
-    showPage("overview");
-  };
-
-  const signOut = () => {
-    dashboardView.hidden = true;
-    loginView.hidden = false;
-    loginHeader.hidden = false;
-    dashboardHeader.hidden = true;
-    document.body.classList.remove("is-portal-logged-in");
-    loginError.hidden = true;
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  const showPage = (pageName) => {
-    document.querySelectorAll(".portal-page-panel").forEach((panel) => {
-      panel.classList.toggle("is-current", panel.dataset.panel === pageName);
+function show(id) {
+  ["client-login-view", "client-workspace", "client-password-view"].forEach(name => {
+    const element = document.getElementById(name);
+    if (element) element.hidden = name !== id;
+  });
+}
+function errorMessage(selector, message) {
+  const element = $(selector);
+  element.textContent = message;
+  element.hidden = !message;
+}
+async function loadProfile() {
+  const auth = await supabase.auth.getUser();
+  if (auth.error || !auth.data.user) throw new Error("Your session has expired. Sign in again.");
+  user = auth.data.user;
+  const response = await supabase.from("admin_users")
+    .select("id,email,full_name,role,status,must_change_password")
+    .eq("id", user.id).single();
+  if (response.error || !response.data || response.data.role !== "client" || response.data.status !== "active") {
+    await supabase.auth.signOut();
+    throw new Error("This account is not enabled for client portal access. Contact Visions HR.");
+  }
+  profile = response.data;
+  session = (await supabase.auth.getSession()).data.session;
+  return profile;
+}
+function enterPortal() {
+  $("#client-user-email").textContent = profile.email;
+  $("#client-name").textContent = profile.full_name || "Client";
+  $("#header-public-links").hidden = true;
+  $("#header-user-actions").hidden = false;
+  if (profile.must_change_password) show("client-password-view");
+  else show("client-workspace");
+}
+async function login(event) {
+  event.preventDefault();
+  errorMessage("#client-login-error", "");
+  const button = event.submitter;
+  if (button) button.disabled = true;
+  try {
+    const result = await supabase.auth.signInWithPassword({
+      email: $("#client-email").value.trim().toLowerCase(),
+      password: $("#client-password").value
     });
-    document.querySelectorAll(".side-nav-item").forEach((item) => {
-      item.classList.toggle("is-active", item.dataset.page === pageName);
+    if (result.error) throw result.error;
+    await loadProfile();
+    enterPortal();
+  } catch (error) {
+    errorMessage("#client-login-error", error.message || "Could not sign in.");
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+async function changePassword(event) {
+  event.preventDefault();
+  errorMessage("#client-password-error", "");
+  const password = $("#client-new-password").value;
+  const confirm = $("#client-confirm-password").value;
+  if (password.length < 12) return errorMessage("#client-password-error", "Choose a password with at least 12 characters.");
+  if (password !== confirm) return errorMessage("#client-password-error", "The passwords do not match.");
+  try {
+    const current = (await supabase.auth.getSession()).data.session;
+    const response = await fetch("/api/admin-users", {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + current.access_token
+      },
+      body: JSON.stringify({ action: "change_my_password", password })
     });
-    const activePanel = document.querySelector('[data-panel="' + pageName + '"]');
-    if (activePanel) {
-      const heading = activePanel.querySelector("h1");
-      if (heading) heading.setAttribute("tabindex", "-1");
+    const result = await response.json();
+    if (!response.ok || !result.ok) throw new Error(result.error || "Password change failed.");
+    await loadProfile();
+    enterPortal();
+  } catch (error) {
+    errorMessage("#client-password-error", error.message || "Password could not be changed.");
+  }
+}
+async function signOut() {
+  await supabase.auth.signOut();
+  user = null;
+  profile = null;
+  session = null;
+  $("#header-public-links").hidden = false;
+  $("#header-user-actions").hidden = true;
+  show("client-login-view");
+}
+async function init() {
+  $("#client-year").textContent = String(new Date().getFullYear());
+  try {
+    const configResponse = await fetch("/api/config", { cache: "no-store" });
+    const config = await configResponse.json();
+    if (!configResponse.ok || !config.ok) throw new Error("Client portal configuration is unavailable.");
+    supabase = createClient(config.url, config.publishableKey, {
+      auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: false }
+    });
+    const current = (await supabase.auth.getSession()).data.session;
+    if (current) {
+      try {
+        await loadProfile();
+        enterPortal();
+        return;
+      } catch (error) {
+        $("#client-login-error").textContent = error.message;
+        $("#client-login-error").hidden = false;
+      }
     }
-  };
-
-  loginForm.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const emailValid = emailInput.value.trim() && emailInput.checkValidity();
-    const passwordValid = passwordInput.value.trim();
-    if (!emailValid || !passwordValid) {
-      loginError.hidden = false;
-      return;
-    }
-    loginError.hidden = true;
-    showDashboard();
-  });
-
-  document.getElementById("demo-login").addEventListener("click", () => {
-    emailInput.value = "alex@northstarmfg.com";
-    passwordInput.value = "Welcome2026";
-    loginError.hidden = true;
-    showDashboard();
-  });
-
-  document.getElementById("password-toggle").addEventListener("click", (event) => {
-    const button = event.currentTarget;
-    const show = passwordInput.type === "password";
-    passwordInput.type = show ? "text" : "password";
-    button.textContent = show ? "Hide" : "Show";
-    button.setAttribute("aria-label", show ? "Hide password" : "Show password");
-  });
-
-  document.getElementById("forgot-password").addEventListener("click", (event) => {
-    event.preventDefault();
-    notify("Password recovery will be added when client accounts are connected.");
-  });
-
-  document.querySelectorAll(".side-nav-item").forEach((item) => {
-    item.addEventListener("click", () => showPage(item.dataset.page));
-  });
-
-  document.querySelectorAll("[data-go]").forEach((button) => {
-    button.addEventListener("click", () => showPage(button.dataset.go));
-  });
-
-  document.getElementById("header-logout").addEventListener("click", signOut);
-
-  document.querySelectorAll("[data-document]").forEach((button) => {
-    button.addEventListener("click", () => {
-      document.getElementById("preview-modal-title").textContent = button.dataset.document;
-      modal.hidden = false;
-      document.getElementById("modal-ok").focus();
-    });
-  });
-
-  const closeModal = () => { modal.hidden = true; };
-  document.getElementById("modal-close").addEventListener("click", closeModal);
-  document.getElementById("modal-ok").addEventListener("click", closeModal);
-  modal.addEventListener("click", (event) => { if (event.target === modal) closeModal(); });
-  document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !modal.hidden) closeModal(); });
-
-  document.getElementById("request-form").addEventListener("submit", (event) => {
-    event.preventDefault();
-    const topic = document.getElementById("request-topic").value;
-    const message = document.getElementById("request-message").value.trim();
-    if (!topic || !message) return;
-    const list = document.querySelector(".support-requests-list");
-    const item = document.createElement("article");
-    item.className = "request-row";
-    const top = document.createElement("div");
-    top.className = "request-row-top";
-    const id = document.createElement("span");
-    id.className = "request-id";
-    id.textContent = "DEMO-" + (Date.now().toString().slice(-4));
-    const status = document.createElement("span");
-    status.className = "request-status status-review";
-    status.textContent = "Draft preview";
-    top.append(id, status);
-    const title = document.createElement("h3");
-    title.textContent = topic;
-    const description = document.createElement("p");
-    description.textContent = message;
-    const date = document.createElement("small");
-    date.textContent = "Just now · Preview only";
-    item.append(top, title, description, date);
-    list.appendChild(item);
-    event.currentTarget.reset();
-    notify("Demo request added to this preview. It has not been sent or saved.");
-    document.querySelector('[data-panel="support"]').scrollIntoView({ behavior: "smooth", block: "start" });
-  });
-
-  document.getElementById("portal-year").textContent = String(new Date().getFullYear());
-})();
+    show("client-login-view");
+  } catch (error) {
+    errorMessage("#client-login-error", error.message || "Could not connect to client access.");
+    show("client-login-view");
+  }
+}
+$("#client-login-form").addEventListener("submit", login);
+$("#client-password-form").addEventListener("submit", changePassword);
+$("#client-signout").addEventListener("click", signOut);
+init();

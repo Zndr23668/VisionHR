@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#342653">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Admin Console | Visions Human Resource Services</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/admin.css">
+  <link rel="icon" href="/wp-content/uploads/2026/05/New-Logo.png">
+</head>
+<body class="admin-body">
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+
+  <main id="app" class="admin-app">
+    <section id="loading-view" class="loading-view"><span class="spinner"></span><p>Connecting to VisionHR</p></section>
+
+    <section id="setup-view" class="auth-layout" hidden>
+      <div class="auth-intro">
+        <a class="auth-brand" href="/"><img src="/wp-content/uploads/2026/05/New-Logo.png" alt="Visions HR"></a>
+        <p class="eyebrow">INITIAL ADMINISTRATOR SETUP</p>
+        <h1>Make the<br><em>control center</em><br>your own.</h1>
+        <p class="auth-lead">Create the first protected administrator account for the VisionHR website backend.</p>
+        <div class="auth-feature-list">
+          <span><i>✓</i> Private administrator access</span>
+          <span><i>✓</i> Website and content control</span>
+          <span><i>✓</i> No invitation or password-reset emails</span>
+        </div>
+      </div>
+      <div class="auth-card-wrap">
+        <div class="auth-card">
+          <span class="auth-icon">✦</span>
+          <p class="eyebrow">FIRST-RUN SETUP</p>
+          <h2>Create your superadmin</h2>
+          <p class="muted">This creates the only initial administrator. Choose and save a strong password.</p>
+          <form id="setup-form" class="stack-form">
+            <label>Account email</label>
+            <input type="email" value="superadmin@email.com" readonly>
+            <label for="setup-name">Display name</label>
+            <input id="setup-name" name="fullName" autocomplete="name" placeholder="Your name" required>
+            <label for="setup-code">One-time setup code</label>
+            <input id="setup-code" name="setupCode" type="password" autocomplete="off" placeholder="Enter the setup code" required>
+            <label for="setup-password">Create password</label>
+            <input id="setup-password" name="password" type="password" autocomplete="new-password" minlength="12" placeholder="At least 12 characters" required>
+            <label for="setup-confirm">Confirm password</label>
+            <input id="setup-confirm" name="confirmPassword" type="password" autocomplete="new-password" minlength="12" placeholder="Re-enter your password" required>
+            <p id="setup-error" class="form-error" role="alert" hidden></p>
+            <button class="primary-button" type="submit">Create superadmin account <span>→</span></button>
+          </form>
+          <p class="auth-footnote">No email is sent. Your password is saved by Supabase Auth.</p>
+        </div>
+        <a class="back-to-site" href="/">← Back to the public website</a>
+      </div>
+    </section>
+
+    <section id="login-view" class="auth-layout" hidden>
+      <div class="auth-intro">
+        <a class="auth-brand" href="/"><img src="/wp-content/uploads/2026/05/New-Logo.png" alt="Visions HR"></a>
+        <p class="eyebrow">VISIONS HUMAN RESOURCE SERVICES</p>
+        <h1>One place to<br><em>manage it all.</em></h1>
+        <p class="auth-lead">The central workspace for website administration, publishing and content operations.</p>
+        <div class="auth-feature-list">
+          <span><i>01</i> Admin and user access</span>
+          <span><i>02</i> Website content management</span>
+          <span><i>03</i> Integrations and audit history</span>
+        </div>
+      </div>
+      <div class="auth-card-wrap">
+        <div class="auth-card">
+          <span class="auth-icon">↗</span>
+          <p class="eyebrow">SECURE ADMIN ACCESS</p>
+          <h2>Welcome back.</h2>
+          <p class="muted">Sign in with an administrator-created email and password.</p>
+          <form id="login-form" class="stack-form">
+            <label for="login-email">Email address</label>
+            <input id="login-email" name="email" type="email" autocomplete="username" placeholder="name@company.com" required>
+            <label for="login-password">Password</label>
+            <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+            <p id="login-error" class="form-error" role="alert" hidden></p>
+            <button class="primary-button" type="submit">Sign in to admin <span>→</span></button>
+          </form>
+          <div class="manual-help"><strong>Password assistance</strong><p>Password resets are performed manually by an administrator. No reset email or sign-up links are sent.</p></div>
+        </div>
+        <a class="back-to-site" href="/">← Back to the public website</a>
+      </div>
+    </section>
+
+    <section id="password-view" class="auth-layout" hidden>
+      <div class="auth-card single-auth-card">
+        <span class="auth-icon">◇</span>
+        <p class="eyebrow">ACCOUNT SECURITY</p>
+        <h2>Change your temporary password</h2>
+        <p class="muted">An administrator issued a temporary password. Create your own password before continuing.</p>
+        <form id="password-form" class="stack-form">
+          <label for="new-password">New password</label>
+          <input id="new-password" type="password" minlength="12" autocomplete="new-password" required>
+          <label for="confirm-new-password">Confirm new password</label>
+          <input id="confirm-new-password" type="password" minlength="12" autocomplete="new-password" required>
+          <p id="password-error" class="form-error" role="alert" hidden></p>
+          <button class="primary-button" type="submit">Save new password <span>→</span></button>
+        </form>
+      </div>
+    </section>
+
+    <section id="workspace-view" class="workspace" hidden>
+      <aside class="sidebar">
+        <a class="sidebar-brand" href="/"><img src="/wp-content/uploads/2026/05/New-Logo.png" alt="Visions HR"><span><strong>VISIONHR</strong><small>CONTROL CENTER</small></span></a>
+        <div class="sidebar-divider"></div>
+        <p class="nav-group-title">ADMIN</p>
+        <nav class="side-nav" aria-label="Administration">
+          <button class="nav-item active" type="button" data-view="overview"><span class="nav-icon">⌂</span> Overview</button>
+          <button class="nav-item" type="button" data-view="users"><span class="nav-icon">♙</span> Users & access</button>
+          <button class="nav-item" type="button" data-view="settings"><span class="nav-icon">⚙</span> Website settings</button>
+          <button class="nav-item" type="button" data-view="integrations"><span class="nav-icon">⌘</span> Integrations</button>
+          <button class="nav-item" type="button" data-view="audit"><span class="nav-icon">◷</span> Audit history</button>
+        </nav>
+        <p class="nav-group-title content-nav-title">CONTENTS</p>
+        <nav class="side-nav" aria-label="Content management">
+          <button class="nav-item" type="button" data-view="pages"><span class="nav-icon">▤</span> Website pages</button>
+          <button class="nav-item" type="button" data-view="blogs"><span class="nav-icon">▧</span> Blogs & articles</button>
+          <button class="nav-item" type="button" data-view="vlogs"><span class="nav-icon">▷</span> Vlogs & video</button>
+          <button class="nav-item" type="button" data-view="social"><span class="nav-icon">◎</span> Social media</button>
+          <button class="nav-item" type="button" data-view="media"><span class="nav-icon">▣</span> Media library</button>
+        </nav>
+        <div class="sidebar-bottom">
+          <div class="current-user"><span class="avatar" id="user-avatar">VH</span><span class="user-meta"><strong id="sidebar-user-name">Administrator</strong><small id="sidebar-user-role">Superadmin</small></span><button id="signout-button" class="icon-button" type="button" aria-label="Sign out">↗</button></div>
+          <a href="/" class="site-link">View public website <span>↗</span></a>
+        </div>
+      </aside>
+
+      <div class="main-area">
+        <header class="topbar">
+          <div class="mobile-brand"><img src="/wp-content/uploads/2026/05/New-Logo.png" alt="Visions HR"><span>VISIONHR ADMIN</span></div>
+          <div class="breadcrumbs"><span>VISIONHR</span><b>/</b><strong id="current-section">ADMIN</strong></div>
+          <div class="topbar-right"><span class="secure-pill"><i></i> Secure workspace</span><span class="topbar-name" id="topbar-user-name">Administrator</span></div>
+        </header>
+        <main class="content-area">
+          <div class="page-heading"><div><p class="eyebrow" id="view-kicker">ADMINISTRATION</p><h1 id="view-title">Overview</h1><p id="view-description">Manage the website and its content from one place.</p></div><div id="heading-actions"></div></div>
+          <div id="view-content" aria-live="polite"></div>
+        </main>
+        <footer class="workspace-footer"><span>VISIONHR CONTROL CENTER</span><span>Private administration · <a href="/">Public website</a></span></footer>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/assets/admin.js"></script>
+</body>
+</html>

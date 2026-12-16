@@ -16,5 +16,17 @@
       "source": "/wp-json/:path*",
       "destination": "https://visionshr.com/wp-json/:path*"
     }
-  ]
+  ],
+  "functions": {
+    "api/bootstrap.js": {
+      "maxDuration": 60,
+      "includeFiles": "supabase/migrations/20261215000000_visionhr_admin_cms.sql"
+    },
+    "api/admin-users.js": {
+      "maxDuration": 30
+    },
+    "api/config.js": {
+      "maxDuration": 10
+    }
+  }
 }

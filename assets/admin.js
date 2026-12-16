@@ -1,0 +1,643 @@
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/+esm";
+
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+const viewIds = ["loading-view", "setup-view", "login-view", "password-view", "workspace-view"];
+const roleLabels = {
+  superadmin: "Superadmin", admin: "Administrator", maintainer: "Maintainer",
+  editor: "Editor", author: "Author", client: "Client"
+};
+const contentInfo = {
+  pages: { type: "page", label: "Website pages", kicker: "CONTENT MANAGEMENT", description: "Manage the page copy and supporting content for the public website." },
+  blogs: { type: "blog", label: "Blogs & articles", kicker: "EDITORIAL", description: "Create and maintain articles, news and HR insights." },
+  vlogs: { type: "vlog", label: "Vlogs & video", kicker: "VIDEO CONTENT", description: "Organize video posts, descriptions and destination links." },
+  social: { type: "social_post", label: "Social media", kicker: "SOCIAL CONTENT", description: "Prepare captions and content records for social platforms." }
+};
+const integrationChoices = [
+  { provider: "wordpress", name: "WordPress", detail: "Website publishing and content sync", icon: "W" },
+  { provider: "facebook", name: "Facebook", detail: "Page publishing and social content", icon: "f" },
+  { provider: "instagram", name: "Instagram", detail: "Social posts and media publishing", icon: "◎" },
+  { provider: "linkedin", name: "LinkedIn", detail: "Company page publishing", icon: "in" },
+  { provider: "youtube", name: "YouTube", detail: "Video publishing and channel links", icon: "▷" },
+  { provider: "google_analytics", name: "Google Analytics", detail: "Website measurement and reporting", icon: "G" }
+];
+
+let supabase;
+let currentUser;
+let currentProfile;
+let currentSession;
+let currentView = "overview";
+let activeContentType = "page";
+let editingContentId = null;
+let toastTimer;
+
+function showOnly(id) {
+  viewIds.forEach(viewId => {
+    const element = document.getElementById(viewId);
+    if (element) element.hidden = viewId !== id;
+  });
+}
+function toast(message, isError) {
+  const element = $("#toast");
+  element.textContent = message;
+  element.style.background = isError ? "#873c4a" : "#33274b";
+  element.classList.add("show");
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => element.classList.remove("show"), 3400);
+}
+function escapeHtml(value) {
+  return String(value == null ? "" : value)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+}
+function slugify(value) {
+  return String(value || "").normalize("NFKD").toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 120);
+}
+function formatDate(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric" });
+}
+function badge(value) {
+  const safe = String(value || "unknown").toLowerCase().replace(/[^a-z0-9-]/g, "-");
+  return '<span class="pill ' + safe + '">' + escapeHtml(String(value || "Unknown").replace(/_/g, " ")) + "</span>";
+}
+function currentUserName() {
+  return currentProfile?.full_name || currentUser?.email || "Administrator";
+}
+function setHeading(title, description, kicker) {
+  $("#view-title").textContent = title;
+  $("#view-description").textContent = description || "";
+  $("#view-kicker").textContent = kicker || "ADMINISTRATION";
+  $("#current-section").textContent = kicker === "CONTENT MANAGEMENT" || kicker === "EDITORIAL" ||
+    kicker === "VIDEO CONTENT" || kicker === "SOCIAL CONTENT" || kicker === "MEDIA LIBRARY" ? "CONTENTS" : "ADMIN";
+  $("#heading-actions").innerHTML = "";
+}
+function initials(value) {
+  return String(value || "VH").trim().split(/\s+/).slice(0, 2).map(x => x[0] || "").join("").toUpperCase() || "VH";
+}
+async function loadConfig() {
+  const response = await fetch("/api/config", { cache: "no-store" });
+  const data = await response.json();
+  if (!response.ok || !data.ok) throw new Error(data.error || "Could not load the database settings.");
+  supabase = createClient(data.url, data.publishableKey, {
+    auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: false }
+  });
+}
+async function checkSetup() {
+  const response = await fetch("/api/bootstrap", { cache: "no-store" });
+  const status = await response.json();
+  if (!response.ok || !status.ok) throw new Error(status.error || "The setup status could not be checked.");
+  return status;
+}
+async function loadProfile() {
+  const auth = await supabase.auth.getUser();
+  if (auth.error || !auth.data.user) throw new Error("Your sign-in has expired. Sign in again.");
+  currentUser = auth.data.user;
+  const result = await supabase.from("admin_users")
+    .select("id,email,full_name,role,status,must_change_password")
+    .eq("id", currentUser.id).single();
+  if (result.error || !result.data || result.data.status !== "active") {
+    await supabase.auth.signOut();
+    throw new Error("This account does not have active VisionHR access.");
+  }
+  currentProfile = result.data;
+  if (currentProfile.role === "client") {
+    await supabase.auth.signOut();
+    throw new Error("This account is for the client portal. Use the client portal sign-in.");
+  }
+  currentSession = (await supabase.auth.getSession()).data.session;
+  return currentProfile;
+}
+function setIdentity() {
+  const name = currentUserName();
+  $("#sidebar-user-name").textContent = name;
+  $("#sidebar-user-role").textContent = roleLabels[currentProfile.role] || currentProfile.role;
+  $("#topbar-user-name").textContent = name;
+  $("#user-avatar").textContent = initials(name);
+}
+async function enterWorkspace() {
+  setIdentity();
+  showOnly("workspace-view");
+  if (currentProfile.must_change_password) {
+    showOnly("password-view");
+    return;
+  }
+  await renderView(currentView);
+}
+async function handleLogin(event) {
+  event.preventDefault();
+  const errorEl = $("#login-error");
+  errorEl.hidden = true;
+  const email = $("#login-email").value.trim().toLowerCase();
+  const password = $("#login-password").value;
+  const button = event.submitter;
+  if (button) button.disabled = true;
+  try {
+    const result = await supabase.auth.signInWithPassword({ email, password });
+    if (result.error) throw result.error;
+    await loadProfile();
+    await enterWorkspace();
+  } catch (error) {
+    errorEl.textContent = error.message || "Sign-in failed. Check your email and password.";
+    errorEl.hidden = false;
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+async function handleSetup(event) {
+  event.preventDefault();
+  const errorEl = $("#setup-error");
+  errorEl.hidden = true;
+  const fullName = $("#setup-name").value.trim();
+  const setupCode = $("#setup-code").value.trim();
+  const password = $("#setup-password").value;
+  const confirmPassword = $("#setup-confirm").value;
+  if (password.length < 12) {
+    errorEl.textContent = "Choose a password with at least 12 characters.";
+    errorEl.hidden = false; return;
+  }
+  if (password !== confirmPassword) {
+    errorEl.textContent = "The passwords do not match.";
+    errorEl.hidden = false; return;
+  }
+  const button = event.submitter;
+  if (button) button.disabled = true;
+  try {
+    const response = await fetch("/api/bootstrap", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "superadmin@email.com", fullName, password, setupCode
+      })
+    });
+    const data = await response.json();
+    if (!response.ok || !data.ok) throw new Error(data.error || "Initial setup failed.");
+    $("#setup-form").reset();
+    $("#login-email").value = "superadmin@email.com";
+    toast("Superadmin account created. Sign in with your new password.");
+    showOnly("login-view");
+  } catch (error) {
+    errorEl.textContent = error.message || "Initial setup failed.";
+    errorEl.hidden = false;
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+async function apiRequest(method, body) {
+  const session = (await supabase.auth.getSession()).data.session;
+  if (!session?.access_token) throw new Error("Please sign in again.");
+  const response = await fetch("/api/admin-users", {
+    method,
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: "Bearer " + session.access_token
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    cache: "no-store"
+  });
+  const data = await response.json();
+  if (!response.ok || !data.ok) throw new Error(data.error || "The admin action failed.");
+  return data;
+}
+async function signOut() {
+  await supabase.auth.signOut();
+  currentUser = null; currentProfile = null; currentSession = null;
+  showOnly("login-view");
+}
+async function submitPasswordChange(event) {
+  event.preventDefault();
+  const errorEl = $("#password-error");
+  errorEl.hidden = true;
+  const password = $("#new-password").value;
+  const confirm = $("#confirm-new-password").value;
+  if (password.length < 12) {
+    errorEl.textContent = "Choose a password with at least 12 characters.";
+    errorEl.hidden = false; return;
+  }
+  if (password !== confirm) {
+    errorEl.textContent = "The passwords do not match.";
+    errorEl.hidden = false; return;
+  }
+  try {
+    await apiRequest("PATCH", { action: "change_my_password", password });
+    const profile = await loadProfile();
+    profile.must_change_password = false;
+    currentProfile = profile;
+    toast("Your password has been changed.");
+    await enterWorkspace();
+  } catch (error) {
+    errorEl.textContent = error.message || "Password could not be changed.";
+    errorEl.hidden = false;
+  }
+}
+function setActiveNav(view) {
+  $$(".nav-item").forEach(item => item.classList.toggle("active", item.dataset.view === view));
+}
+async function renderView(view) {
+  currentView = view;
+  setActiveNav(view);
+  const allowedAdmin = ["superadmin", "admin"].includes(currentProfile.role);
+  const allowedSettings = ["superadmin", "admin", "maintainer"].includes(currentProfile.role);
+  if (view === "users" && !allowedAdmin) view = "overview";
+  if ((view === "settings" || view === "integrations") && !allowedSettings) view = "overview";
+  if (view === "audit" && !allowedAdmin) view = "overview";
+  if (view === "media" && !["superadmin", "admin", "maintainer", "editor"].includes(currentProfile.role)) view = "overview";
+  currentView = view;
+  setActiveNav(view);
+  try {
+    if (view === "overview") return await renderOverview();
+    if (view === "users") return await renderUsers();
+    if (view === "settings") return await renderSettings();
+    if (view === "integrations") return await renderIntegrations();
+    if (view === "audit") return await renderAudit();
+    if (view === "media") return await renderMedia();
+    if (contentInfo[view]) return await renderContent(view);
+    return await renderOverview();
+  } catch (error) {
+    $("#view-content").innerHTML = '<div class="empty-card"><div class="empty-icon">!</div><h3>Could not load this section</h3><p>' + escapeHtml(error.message) + '</p><button class="button" data-retry-view="' + escapeHtml(view) + '">Try again</button></div>';
+  }
+}
+async function exactCount(table) {
+  const result = await supabase.from(table).select("*", { count: "exact", head: true });
+  if (result.error) return "—";
+  return result.count || 0;
+}
+async function renderOverview() {
+  setHeading("Overview", "A clear view of the website administration and publishing workspace.", "ADMINISTRATION");
+  const counts = await Promise.all([
+    exactCount("admin_users"), exactCount("cms_content"), exactCount("media_assets")
+  ]);
+  const canManage = ["superadmin", "admin"].includes(currentProfile.role);
+  const stats = [
+    ["Staff and client accounts", counts[0], "Provisioned portal users"],
+    ["Content records", counts[1], "Pages, blogs, vlogs and social"],
+    ["Media assets", counts[2], "Files in the private library"],
+    ["Access level", roleLabels[currentProfile.role] || currentProfile.role, "Current administrator role"]
+  ];
+  $("#view-content").innerHTML =
+    '<div class="card-grid">' + stats.map(item =>
+      '<article class="stat-card"><div class="stat-label">' + escapeHtml(item[0]) + '</div><div class="stat-value">' +
+      escapeHtml(item[1]) + '</div><div class="stat-note">' + escapeHtml(item[2]) + '</div></article>'
+    ).join("") + '</div>' +
+    '<div class="panel-grid">' +
+      '<section class="panel-card"><div class="panel-title"><h3>Quick access</h3><span>Workspace shortcuts</span></div>' +
+      '<div class="quick-grid">' +
+      (canManage ? '<button class="quick-link" data-view-link="users"><i>♙</i><span><strong>Manage users</strong><small>Create accounts and set roles</small></span></button>' : '') +
+      '<button class="quick-link" data-view-link="pages"><i>▤</i><span><strong>Website pages</strong><small>Manage page content</small></span></button>' +
+      '<button class="quick-link" data-view-link="blogs"><i>▧</i><span><strong>Blog & articles</strong><small>Maintain editorial content</small></span></button>' +
+      '<button class="quick-link" data-view-link="social"><i>◎</i><span><strong>Social media</strong><small>Prepare social posts</small></span></button>' +
+      (canManage ? '<button class="quick-link" data-view-link="integrations"><i>⌘</i><span><strong>Integrations</strong><small>Review connection status</small></span></button>' : '') +
+      '</div></section>' +
+      '<section class="panel-card"><div class="panel-title"><h3>Workspace principles</h3><span>Control and security</span></div>' +
+      '<div class="setting-row"><div><strong>Manual account creation</strong><p>Users are added by authorized administrators.</p></div>' + badge("enabled") + '</div>' +
+      '<div class="setting-row"><div><strong>Password reset</strong><p>Temporary passwords are issued by an administrator.</p></div>' + badge("manual") + '</div>' +
+      '<div class="setting-row"><div><strong>Content publishing</strong><p>Saved records are drafts until publishing is integrated.</p></div>' + badge("draft first") + '</div>' +
+      '</section></div>' +
+    '<div class="inline-note"><strong>Publishing note:</strong> Content records saved here are stored in the VisionHR database. Direct publishing to the public website or social networks requires separate publishing connections and is not switched on by this console yet.</div>';
+}
+async function renderUsers() {
+  setHeading("Users & access", "Create and manage accounts, roles, access status and manual password resets.", "ADMINISTRATION");
+  const response = await apiRequest("GET");
+  const users = response.users || [];
+  const userRows = users.map(user => {
+    const protectedAccount = user.role === "superadmin";
+    const actionButtons = protectedAccount ? '<span class="muted">Protected</span>' :
+      '<div class="table-actions"><button class="small-button" data-user-action="edit" data-id="' + escapeHtml(user.id) + '">Edit</button><button class="small-button" data-user-action="reset" data-id="' + escapeHtml(user.id) + '">Set password</button></div>';
+    return '<tr><td><strong>' + escapeHtml(user.full_name || "Unnamed user") + '</strong><small>' + escapeHtml(user.email) + '</small></td>' +
+      '<td>' + escapeHtml(roleLabels[user.role] || user.role) + '</td><td>' + badge(user.status) + '</td>' +
+      '<td>' + (user.must_change_password ? badge("password change required") : '<span class="muted">—</span>') + '</td>' +
+      '<td>' + escapeHtml(formatDate(user.created_at)) + '</td><td>' + actionButtons + '</td></tr>';
+  }).join("");
+  $("#view-content").innerHTML =
+    '<section class="form-panel"><h3>Create a user account</h3><p>Accounts are created manually. No invitation or password reset email is sent. Share the temporary password securely with the account holder.</p>' +
+    '<form id="create-user-form"><div class="form-grid">' +
+    '<div class="form-field"><label for="new-user-name">Full name</label><input id="new-user-name" name="fullName" required></div>' +
+    '<div class="form-field"><label for="new-user-email">Email address</label><input id="new-user-email" name="email" type="email" required></div>' +
+    '<div class="form-field"><label for="new-user-role">Role</label><select id="new-user-role" name="role"><option value="maintainer">Maintainer</option><option value="admin">Administrator</option><option value="editor">Editor</option><option value="author">Author</option><option value="client">Client</option></select></div>' +
+    '<div class="form-field"><label for="new-user-password">Temporary password</label><input id="new-user-password" name="password" type="password" minlength="12" autocomplete="new-password" required><small class="muted">At least 12 characters. The user must change it on first sign-in.</small></div>' +
+    '</div><div class="form-actions"><button class="button primary" type="submit">Create account</button></div></form></section>' +
+    '<section class="table-panel"><div class="table-toolbar"><strong>Registered accounts</strong><span>' + users.length + ' accounts</span></div>' +
+    (users.length ? '<table class="data-table"><thead><tr><th>User</th><th>Role</th><th>Status</th><th>Password</th><th>Created</th><th>Actions</th></tr></thead><tbody>' + userRows + '</tbody></table>' :
+    '<div class="empty-card" style="border:0;box-shadow:none"><div class="empty-icon">♙</div><h3>No user accounts yet</h3><p>There are no additional accounts in this workspace.</p></div>') +
+    '</section>';
+  $("#create-user-form").addEventListener("submit", createUser);
+}
+async function createUser(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const values = Object.fromEntries(new FormData(form).entries());
+  try {
+    await apiRequest("POST", values);
+    form.reset();
+    toast("Account created. Provide the temporary password securely.");
+    await renderUsers();
+  } catch (error) { toast(error.message, true); }
+}
+async function renderSettings() {
+  setHeading("Website settings", "Control core website identity and selected site behavior.", "ADMINISTRATION");
+  const result = await supabase.from("admin_settings").select("key,value,description").in("key", ["site.general", "site.behavior"]);
+  if (result.error) throw result.error;
+  const map = {};
+  (result.data || []).forEach(row => map[row.key] = row.value || {});
+  const general = map["site.general"] || {};
+  const behavior = map["site.behavior"] || {};
+  $("#view-content").innerHTML =
+    '<section class="form-panel"><h3>Website identity</h3><p>These settings are saved to the VisionHR database. They do not automatically rewrite the HTML of the public static pages.</p>' +
+    '<form id="general-settings-form"><div class="form-grid">' +
+    '<div class="form-field"><label for="site-name">Website name</label><input id="site-name" name="name" value="' + escapeHtml(general.name || "Visions Human Resource Services") + '" required></div>' +
+    '<div class="form-field"><label for="site-url">Public website URL</label><input id="site-url" name="website" type="url" value="' + escapeHtml(general.website || "https://modern-website-live.vercel.app") + '" required></div>' +
+    '</div><div class="form-actions"><button class="button primary" type="submit">Save identity</button></div></form></section>' +
+    '<section class="form-panel"><h3>Website behavior</h3><p>Behavior flags for the next publishing and site-runtime integration.</p>' +
+    '<form id="behavior-settings-form">' +
+    '<div class="setting-row"><div><strong>Maintenance mode</strong><p>Record a maintenance-mode preference for the public site runtime.</p></div><label class="switch"><input type="checkbox" name="maintenance_mode" ' + (behavior.maintenance_mode ? "checked" : "") + '><span></span></label></div>' +
+    '<div class="setting-row"><div><strong>Client portal visible</strong><p>Control the desired visibility of the client portal link.</p></div><label class="switch"><input type="checkbox" name="show_client_portal" ' + (behavior.show_client_portal !== false ? "checked" : "") + '><span></span></label></div>' +
+    '<div class="form-actions"><button class="button primary" type="submit">Save behavior</button></div></form></section>' +
+    '<div class="inline-note"><strong>Important:</strong> The current public site is a static deployment. Maintenance mode and visibility are saved as settings only until the public site renderer reads these values.</div>';
+  $("#general-settings-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const values = Object.fromEntries(new FormData(event.currentTarget).entries());
+    await saveSetting("site.general", { name: values.name, website: values.website }, "Core public website identity");
+  });
+  $("#behavior-settings-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    await saveSetting("site.behavior", {
+      maintenance_mode: form.elements.maintenance_mode.checked,
+      show_client_portal: form.elements.show_client_portal.checked
+    }, "Public website behavior flags");
+  });
+}
+async function saveSetting(key, value, description) {
+  const result = await supabase.from("admin_settings").upsert({
+    key, value, description, updated_by: currentUser.id, updated_at: new Date().toISOString()
+  }, { onConflict: "key" });
+  if (result.error) return toast(result.error.message, true);
+  toast("Settings saved.");
+}
+async function renderIntegrations() {
+  setHeading("Integrations", "Review integration readiness. Credentials are configured securely in Vercel, not stored in content records.", "ADMINISTRATION");
+  const result = await supabase.from("site_integrations").select("*");
+  if (result.error) throw result.error;
+  const byProvider = {};
+  (result.data || []).forEach(row => byProvider[row.provider] = row);
+  $("#view-content").innerHTML =
+    '<div class="inline-note" style="margin:0 0 16px"><strong>Credential security:</strong> Do not paste private tokens or API secrets into this page. Server credentials belong in Vercel environment variables. Browser access must use publishable keys only.</div>' +
+    '<div class="integration-grid">' + integrationChoices.map(item => {
+      const row = byProvider[item.provider] || {};
+      const state = row.connection_state || "not_configured";
+      return '<article class="integration-card"><div class="integration-icon">' + escapeHtml(item.icon) + '</div><div class="integration-info"><strong>' +
+        escapeHtml(item.name) + '</strong><p>' + escapeHtml(item.detail) + '</p>' + badge(state) +
+        '<p>Reference: ' + escapeHtml(item.provider) + '</p>' +
+        '<button class="small-button" data-integration-config="' + escapeHtml(item.provider) + '">Review status</button></div></article>';
+    }).join("") + '</div>';
+  $$("[data-integration-config]").forEach(button => button.addEventListener("click", async () => {
+    const item = integrationChoices.find(x => x.provider === button.dataset.integrationConfig);
+    if (!item) return;
+    const result = await supabase.from("site_integrations").upsert({
+      provider: item.provider,
+      display_name: item.name,
+      enabled: false,
+      connection_state: "not_configured",
+      config: {},
+      credential_refs: [],
+      updated_by: currentUser.id,
+      updated_at: new Date().toISOString()
+    }, { onConflict: "provider" });
+    if (result.error) toast(result.error.message, true);
+    else toast(item.name + " recorded as not configured. Add credentials through Vercel before enabling it.");
+    await renderIntegrations();
+  }));
+}
+async function renderAudit() {
+  setHeading("Audit history", "Review who performed administrative actions and when.", "ADMINISTRATION");
+  const result = await supabase.from("admin_audit_log")
+    .select("id,actor_email,action,entity_type,entity_id,details,created_at")
+    .order("created_at", { ascending: false }).limit(100);
+  if (result.error) throw result.error;
+  const rows = result.data || [];
+  $("#view-content").innerHTML = '<section class="table-panel"><div class="table-toolbar"><strong>Recent activity</strong><span>Last 100 events</span></div>' +
+    (rows.length ? '<table class="data-table"><thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Entity</th><th>Details</th></tr></thead><tbody>' +
+    rows.map(row => '<tr><td>' + escapeHtml(formatDate(row.created_at)) + '</td><td>' + escapeHtml(row.actor_email) + '</td><td><strong>' + escapeHtml(row.action) + '</strong></td><td>' + escapeHtml(row.entity_type) + '<small>' + escapeHtml(row.entity_id) + '</small></td><td>' + escapeHtml(JSON.stringify(row.details || {})) + '</td></tr>').join("") +
+    '</tbody></table>' : '<div class="empty-card" style="border:0;box-shadow:none"><div class="empty-icon">◷</div><h3>No audit events yet</h3><p>Administrative changes will appear here as actions are recorded.</p></div>') + '</section>';
+}
+async function renderContent(view) {
+  const info = contentInfo[view];
+  activeContentType = info.type;
+  editingContentId = null;
+  setHeading(info.label, info.description, info.kicker);
+  const response = await supabase.from("cms_content").select("*")
+    .eq("content_type", info.type).order("updated_at", { ascending: false });
+  if (response.error) throw response.error;
+  const rows = response.data || [];
+  $("#heading-actions").innerHTML = '<button class="button primary" id="new-content-button">＋ New ' + escapeHtml(info.type === "social_post" ? "post" : info.type) + '</button>';
+  $("#view-content").innerHTML =
+    '<section class="table-panel"><div class="table-toolbar"><strong>' + escapeHtml(info.label) + '</strong><div class="filter-row"><span>' + rows.length + ' records</span></div></div>' +
+    (rows.length ? '<table class="data-table"><thead><tr><th>Title</th><th>Status</th><th>Updated</th><th>Slug / destination</th><th>Actions</th></tr></thead><tbody>' +
+      rows.map(row => '<tr><td><strong>' + escapeHtml(row.title) + '</strong><small>' + escapeHtml(row.excerpt || "") + '</small></td><td>' + badge(row.status) + '</td><td>' + escapeHtml(formatDate(row.updated_at)) + '</td><td>' + escapeHtml(row.slug || row.external_url || "—") + '</td><td><div class="table-actions"><button class="small-button" data-content-edit="' + escapeHtml(row.id) + '">Edit</button><button class="small-button" data-content-delete="' + escapeHtml(row.id) + '">Delete</button></div></td></tr>').join("") +
+      '</tbody></table>' :
+      '<div class="empty-card" style="border:0;box-shadow:none"><div class="empty-icon">' + (view === "vlogs" ? "▷" : view === "social" ? "◎" : "▤") + '</div><h3>No ' + escapeHtml(info.label.toLowerCase()) + ' yet</h3><p>Start with a new record. New content is saved as a draft unless you explicitly choose another status.</p><button class="button primary" id="empty-new-content">Create first item</button></div>') +
+    '</section><div id="content-editor"></div>';
+  $("#new-content-button")?.addEventListener("click", () => showContentEditor(null));
+  $("#empty-new-content")?.addEventListener("click", () => showContentEditor(null));
+  $$("[data-content-edit]").forEach(button => button.addEventListener("click", () => {
+    const row = rows.find(item => item.id === button.dataset.contentEdit);
+    if (row) showContentEditor(row);
+  }));
+  $$("[data-content-delete]").forEach(button => button.addEventListener("click", async () => {
+    if (!window.confirm("Delete this content record? This cannot be undone.")) return;
+    const deleted = await supabase.from("cms_content").delete().eq("id", button.dataset.contentDelete);
+    if (deleted.error) toast(deleted.error.message, true);
+    else {
+      await writeAudit("delete_content", "cms_content", button.dataset.contentDelete, { content_type: info.type });
+      toast("Content record deleted.");
+      await renderContent(view);
+    }
+  }));
+}
+function showContentEditor(row) {
+  editingContentId = row?.id || null;
+  const body = row?.body || {};
+  $("#content-editor").innerHTML =
+    '<section class="form-panel" style="margin-top:16px"><h3>' + (row ? "Edit content" : "Create content") + '</h3><p>Save a draft record in VisionHR. Publishing to live channels is managed separately.</p>' +
+    '<form id="content-form"><div class="form-grid">' +
+    '<div class="form-field"><label for="content-title">Title</label><input id="content-title" name="title" value="' + escapeHtml(row?.title || "") + '" required></div>' +
+    '<div class="form-field"><label for="content-slug">Slug</label><input id="content-slug" name="slug" value="' + escapeHtml(row?.slug || "") + '" placeholder="generated-from-title"></div>' +
+    '<div class="form-field full"><label for="content-excerpt">Summary / caption</label><textarea id="content-excerpt" name="excerpt" style="min-height:80px">' + escapeHtml(row?.excerpt || "") + '</textarea></div>' +
+    '<div class="form-field full"><label for="content-body">Body / notes</label><textarea id="content-body" name="body" placeholder="Write the content or working notes here...">' + escapeHtml(body.markdown || "") + '</textarea></div>' +
+    '<div class="form-field"><label for="content-cover">Cover image URL</label><input id="content-cover" name="cover_image_url" type="url" value="' + escapeHtml(row?.cover_image_url || "") + '"></div>' +
+    '<div class="form-field"><label for="content-external">External video / destination URL</label><input id="content-external" name="external_url" type="url" value="' + escapeHtml(row?.external_url || "") + '"></div>' +
+    '<div class="form-field"><label for="content-status">Status</label><select id="content-status" name="status">' +
+    ["draft","scheduled","published","archived"].map(status => '<option value="' + status + '"' + ((row?.status || "draft") === status ? " selected" : "") + '>' + status.charAt(0).toUpperCase() + status.slice(1) + '</option>').join("") +
+    '</select></div>' +
+    '<div class="form-field"><label for="content-platforms">Platforms (comma separated)</label><input id="content-platforms" name="platforms" value="' + escapeHtml((row?.platforms || []).join(", ")) + '" placeholder="LinkedIn, Facebook, Instagram"></div>' +
+    '<div class="form-field"><label for="content-schedule">Schedule date (optional)</label><input id="content-schedule" name="scheduled_at" type="datetime-local" value="' + escapeHtml(row?.scheduled_at ? new Date(row.scheduled_at).toISOString().slice(0,16) : "") + '"></div>' +
+    '</div><div class="form-actions"><button type="button" class="button" id="cancel-content">Cancel</button><button class="button primary" type="submit">Save ' + (row ? "changes" : "draft") + '</button></div></form></section>';
+  $("#cancel-content").addEventListener("click", () => { $("#content-editor").innerHTML = ""; editingContentId = null; });
+  $("#content-form").addEventListener("submit", saveContent);
+  $("#content-title").addEventListener("input", event => {
+    if (!$("#content-slug").dataset.edited) $("#content-slug").value = slugify(event.target.value);
+  });
+  $("#content-slug").addEventListener("input", event => { event.target.dataset.edited = "1"; });
+}
+async function saveContent(event) {
+  event.preventDefault();
+  const values = Object.fromEntries(new FormData(event.currentTarget).entries());
+  const now = new Date().toISOString();
+  const status = values.status || "draft";
+  const payload = {
+    content_type: activeContentType,
+    title: String(values.title || "").trim(),
+    slug: slugify(values.slug || values.title),
+    excerpt: String(values.excerpt || "").trim(),
+    body: { markdown: String(values.body || "") },
+    cover_image_url: String(values.cover_image_url || "").trim(),
+    external_url: String(values.external_url || "").trim(),
+    platforms: String(values.platforms || "").split(",").map(value => value.trim()).filter(Boolean),
+    status,
+    scheduled_at: values.scheduled_at ? new Date(values.scheduled_at).toISOString() : null,
+    published_at: status === "published" ? now : null,
+    updated_by: currentUser.id,
+    updated_at: now
+  };
+  if (!payload.title || !payload.slug) return toast("A title is required.", true);
+  const result = editingContentId
+    ? await supabase.from("cms_content").update(payload).eq("id", editingContentId)
+    : await supabase.from("cms_content").insert({ ...payload, created_by: currentUser.id });
+  if (result.error) return toast(result.error.message, true);
+  await writeAudit(editingContentId ? "update_content" : "create_content", "cms_content", editingContentId || payload.slug, {
+    content_type: activeContentType, status
+  });
+  toast("Content saved.");
+  await renderContent(viewForType(activeContentType));
+}
+function viewForType(type) {
+  return type === "page" ? "pages" : type === "blog" ? "blogs" : type === "vlog" ? "vlogs" : "social";
+}
+async function writeAudit(action, entityType, entityId, details) {
+  const result = await supabase.from("admin_audit_log").insert({
+    actor_id: currentUser.id,
+    actor_email: currentUser.email || currentProfile.email,
+    action, entity_type: entityType, entity_id: String(entityId || ""), details: details || {}
+  });
+  if (result.error) console.warn("Audit record not saved:", result.error.message);
+}
+async function renderMedia() {
+  setHeading("Media library", "Upload and organize private image, document and video assets for VisionHR content.", "MEDIA LIBRARY");
+  const result = await supabase.from("media_assets").select("*").order("created_at", { ascending: false });
+  if (result.error) throw result.error;
+  const assets = result.data || [];
+  $("#view-content").innerHTML =
+    '<section class="form-panel"><h3>Upload a media asset</h3><p>Files are stored in the private VisionHR media bucket. Only authorized staff can access the library.</p>' +
+    '<form id="media-form" class="form-grid"><div class="form-field"><label for="media-file">Choose a file</label><input id="media-file" name="file" type="file" required></div>' +
+    '<div class="form-field"><label for="media-alt">Alternative text / description</label><input id="media-alt" name="alt_text"></div>' +
+    '<div class="form-field full"><div class="form-actions"><button class="button primary" type="submit">Upload to library</button></div></div></form></section>' +
+    '<section class="table-panel"><div class="table-toolbar"><strong>Stored media</strong><span>' + assets.length + ' files</span></div>' +
+    (assets.length ? '<table class="data-table"><thead><tr><th>File</th><th>Type</th><th>Size</th><th>Uploaded</th></tr></thead><tbody>' +
+      assets.map(asset => '<tr><td><strong>' + escapeHtml(asset.filename) + '</strong><small>' + escapeHtml(asset.object_path) + '</small></td><td>' + escapeHtml(asset.mime_type || "—") + '</td><td>' + escapeHtml(asset.size_bytes ? Math.round(asset.size_bytes / 1024) + " KB" : "—") + '</td><td>' + escapeHtml(formatDate(asset.created_at)) + '</td></tr>').join("") +
+      '</tbody></table>' :
+      '<div class="empty-card" style="border:0;box-shadow:none"><div class="empty-icon">▣</div><h3>Your media library is empty</h3><p>Uploaded files will be listed here. No sample assets have been added.</p></div>') +
+    '</section>';
+  $("#media-form").addEventListener("submit", uploadMedia);
+}
+async function uploadMedia(event) {
+  event.preventDefault();
+  const file = $("#media-file").files[0];
+  if (!file) return;
+  const path = currentUser.id + "/" + Date.now() + "-" + file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+  const uploaded = await supabase.storage.from("visionhr-content").upload(path, file, {
+    contentType: file.type || "application/octet-stream",
+    upsert: false
+  });
+  if (uploaded.error) return toast(uploaded.error.message, true);
+  const metadata = await supabase.from("media_assets").insert({
+    bucket_id: "visionhr-content",
+    object_path: path,
+    filename: file.name,
+    mime_type: file.type || "",
+    size_bytes: file.size,
+    alt_text: $("#media-alt").value.trim(),
+    uploaded_by: currentUser.id
+  });
+  if (metadata.error) return toast(metadata.error.message, true);
+  await writeAudit("upload_media", "media_asset", path, { filename: file.name, size: file.size });
+  toast("Media asset uploaded.");
+  await renderMedia();
+}
+async function handleUserAction(action, id) {
+  const userApi = await apiRequest("GET");
+  const target = (userApi.users || []).find(item => item.id === id);
+  if (!target) return toast("User account was not found.", true);
+  if (action === "edit") {
+    const role = window.prompt("Assign role: admin, maintainer, editor, author or client", target.role);
+    if (!role) return;
+    const status = window.prompt("Set status: active or suspended", target.status);
+    if (!status) return;
+    const fullName = window.prompt("Full name", target.full_name || "");
+    if (fullName === null) return;
+    await apiRequest("PATCH", { action: "update", id, role, status, fullName });
+    toast("User access updated.");
+    await renderUsers();
+  } else if (action === "reset") {
+    const password = window.prompt("Enter a temporary password (at least 12 characters). It will not be emailed.");
+    if (!password) return;
+    await apiRequest("PATCH", { action: "reset_password", id, password });
+    toast("Temporary password set. Share it with the user securely.");
+    await renderUsers();
+  }
+}
+document.addEventListener("click", async event => {
+  const nav = event.target.closest("[data-view]");
+  if (nav) {
+    const view = nav.dataset.view;
+    await renderView(view);
+    return;
+  }
+  const link = event.target.closest("[data-view-link]");
+  if (link) {
+    await renderView(link.dataset.viewLink);
+    return;
+  }
+  const userAction = event.target.closest("[data-user-action]");
+  if (userAction) {
+    try { await handleUserAction(userAction.dataset.userAction, userAction.dataset.id); }
+    catch (error) { toast(error.message, true); }
+    return;
+  }
+  const retry = event.target.closest("[data-retry-view]");
+  if (retry) await renderView(retry.dataset.retryView);
+});
+$("#setup-form").addEventListener("submit", handleSetup);
+$("#login-form").addEventListener("submit", handleLogin);
+$("#password-form").addEventListener("submit", submitPasswordChange);
+$("#signout-button").addEventListener("click", signOut);
+
+async function init() {
+  showOnly("loading-view");
+  try {
+    await loadConfig();
+    const status = await checkSetup();
+    if (status.setupRequired) {
+      showOnly("setup-view");
+      return;
+    }
+    const sessionResult = await supabase.auth.getSession();
+    if (sessionResult.data.session) {
+      try {
+        await loadProfile();
+        await enterWorkspace();
+        return;
+      } catch (error) {
+        toast(error.message, true);
+      }
+    }
+    showOnly("login-view");
+  } catch (error) {
+    showOnly("login-view");
+    $("#login-error").textContent = error.message || "VisionHR could not connect.";
+    $("#login-error").hidden = false;
+  }
+}
+init();

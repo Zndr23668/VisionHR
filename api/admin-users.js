@@ -1,0 +1,231 @@
+const reply = (status, body) => new Response(JSON.stringify(body), {
+  status,
+  headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+});
+
+function config() {
+  return {
+    url: (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "").replace(/\/$/, ""),
+    publicKey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+      process.env.SUPABASE_PUBLISHABLE_KEY ||
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+      process.env.SUPABASE_ANON_KEY || ""
+  };
+}
+
+function privilegedHeaders() {
+  const secret = process.env.SUPABASE_SECRET_KEY || "";
+  const legacy = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+  if (secret.startsWith("sb_secret_")) return { apikey: secret, "Content-Type": "application/json" };
+  if (legacy.startsWith("eyJ")) {
+    return { apikey: legacy, Authorization: "Bearer " + legacy, "Content-Type": "application/json" };
+  }
+  throw new Error("Server-side Supabase admin key is missing.");
+}
+
+async function privilegedFetch(pathName, method, payload, extraHeaders) {
+  const cfg = config();
+  const response = await fetch(cfg.url + pathName, {
+    method,
+    headers: { ...privilegedHeaders(), ...(extraHeaders || {}) },
+    body: payload === undefined ? undefined : JSON.stringify(payload)
+  });
+  const text = await response.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch {}
+  if (!response.ok) {
+    const message = data?.message || data?.msg || data?.error_description || "Supabase rejected the request.";
+    throw new Error(message);
+  }
+  return data;
+}
+
+async function identifyCaller(request) {
+  const cfg = config();
+  const authorization = request.headers.get("authorization") || "";
+  const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+  if (!cfg.url || !cfg.publicKey || !token) return { status: 401, error: "Sign in is required." };
+
+  const authResponse = await fetch(cfg.url + "/auth/v1/user", {
+    headers: { apikey: cfg.publicKey, Authorization: "Bearer " + token }
+  });
+  if (!authResponse.ok) return { status: 401, error: "Your session is invalid or expired. Sign in again." };
+  const user = await authResponse.json();
+
+  const rows = await privilegedFetch(
+    "/rest/v1/admin_users?select=id,email,full_name,role,status,must_change_password&id=eq." + encodeURIComponent(user.id),
+    "GET"
+  );
+  const profile = Array.isArray(rows) ? rows[0] : null;
+  if (!profile || profile.status !== "active") {
+    return { status: 403, error: "This account does not have active access." };
+  }
+  return { user, profile, token };
+}
+
+async function audit(actor, action, entityType, entityId, details) {
+  try {
+    await privilegedFetch("/rest/v1/admin_audit_log", "POST", {
+      actor_id: actor.user.id,
+      actor_email: actor.user.email || actor.profile.email,
+      action,
+      entity_type: entityType,
+      entity_id: String(entityId || ""),
+      details: details || {}
+    }, { Prefer: "return=minimal" });
+  } catch (error) {
+    console.error("VisionHR audit log write failed:", error?.message || "unknown error");
+  }
+}
+
+async function createAuthUser(email, password, fullName, role) {
+  return privilegedFetch("/auth/v1/admin/users", "POST", {
+    email,
+    password,
+    email_confirm: true,
+    app_metadata: { role },
+    user_metadata: { full_name: fullName }
+  });
+}
+
+async function updateAuthUser(id, data) {
+  return privilegedFetch("/auth/v1/admin/users/" + encodeURIComponent(id), "PUT", data);
+}
+
+export default {
+  async fetch(request) {
+    if (!["GET", "POST", "PATCH"].includes(request.method)) {
+      return reply(405, { ok: false, error: "Method not allowed." });
+    }
+    try {
+      const actor = await identifyCaller(request);
+      if (actor.error) return reply(actor.status, { ok: false, error: actor.error });
+      const canManageUsers = ["superadmin", "admin"].includes(actor.profile.role);
+      if (request.method !== "GET" && !canManageUsers && !(request.method === "PATCH")) {
+        return reply(403, { ok: false, error: "You do not have permission to manage this account." });
+      }
+
+      if (request.method === "GET") {
+        if (!canManageUsers) return reply(403, { ok: false, error: "Administrator access is required." });
+        const users = await privilegedFetch(
+          "/rest/v1/admin_users?select=id,email,full_name,role,status,must_change_password,created_at,updated_at&order=created_at.desc",
+          "GET"
+        );
+        return reply(200, { ok: true, users: users || [] });
+      }
+
+      const body = await request.json();
+      const action = String(body.action || "");
+
+      if (action === "change_my_password") {
+        const password = String(body.password || "");
+        if (password.length < 12) return reply(400, { ok: false, error: "Choose a password with at least 12 characters." });
+        const cfg = config();
+        const changed = await fetch(cfg.url + "/auth/v1/user", {
+          method: "PUT",
+          headers: {
+            apikey: cfg.publicKey,
+            Authorization: "Bearer " + actor.token,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ password })
+        });
+        if (!changed.ok) return reply(400, { ok: false, error: "The password could not be changed. Check the password and try again." });
+        await privilegedFetch(
+          "/rest/v1/admin_users?id=eq." + encodeURIComponent(actor.user.id),
+          "PATCH",
+          { must_change_password: false },
+          { Prefer: "return=minimal" }
+        );
+        await audit(actor, "change_password", "admin_user", actor.user.id, {});
+        return reply(200, { ok: true, message: "Password changed." });
+      }
+
+      if (request.method === "POST") {
+        if (!canManageUsers) return reply(403, { ok: false, error: "Administrator access is required." });
+        const email = String(body.email || "").trim().toLowerCase();
+        const fullName = String(body.fullName || "").trim().slice(0, 120);
+        const role = String(body.role || "author");
+        const password = String(body.password || "");
+        const allowed = ["admin", "maintainer", "editor", "author", "client"];
+        if (!email || email.indexOf("@") < 1 || email.indexOf("@") === email.length - 1 || email.slice(email.indexOf("@") + 1).indexOf(".") < 1 || email.indexOf(" ") !== -1) {
+          return reply(400, { ok: false, error: "Enter a valid email address." });
+        }
+        if (!fullName) return reply(400, { ok: false, error: "Enter the user's full name." });
+        if (!allowed.includes(role)) return reply(400, { ok: false, error: "Select a valid role." });
+        if (actor.profile.role !== "superadmin" && role === "admin") {
+          return reply(403, { ok: false, error: "Only the superadmin can create administrators." });
+        }
+        if (password.length < 12) return reply(400, { ok: false, error: "Temporary passwords must be at least 12 characters." });
+
+        const created = await createAuthUser(email, password, fullName, role);
+        const id = created?.id || created?.user?.id;
+        if (!id) throw new Error("Supabase did not return a new user ID.");
+        await privilegedFetch("/rest/v1/admin_users?on_conflict=id", "POST", {
+          id, email, full_name: fullName, role, status: "active", must_change_password: true
+        }, { Prefer: "resolution=merge-duplicates,return=minimal" });
+        await audit(actor, "create_user", "admin_user", id, { email, role });
+        return reply(201, {
+          ok: true,
+          user: { id, email, full_name: fullName, role, status: "active", must_change_password: true }
+        });
+      }
+
+      if (!canManageUsers) return reply(403, { ok: false, error: "Administrator access is required." });
+      const id = String(body.id || "");
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return reply(400, { ok: false, error: "Invalid user ID." });
+      if (id === actor.user.id) return reply(400, { ok: false, error: "You cannot change your own access role or status here." });
+
+      const rows = await privilegedFetch(
+        "/rest/v1/admin_users?select=id,email,role,status&id=eq." + encodeURIComponent(id),
+        "GET"
+      );
+      const existing = Array.isArray(rows) ? rows[0] : null;
+      if (!existing) return reply(404, { ok: false, error: "User account was not found." });
+      if (existing.role === "superadmin") {
+        return reply(400, { ok: false, error: "The initial superadmin account is protected." });
+      }
+
+      if (action === "reset_password") {
+        const password = String(body.password || "");
+        if (password.length < 12) return reply(400, { ok: false, error: "Temporary passwords must be at least 12 characters." });
+        await updateAuthUser(id, { password, email_confirm: true });
+        await privilegedFetch(
+          "/rest/v1/admin_users?id=eq." + encodeURIComponent(id),
+          "PATCH",
+          { must_change_password: true },
+          { Prefer: "return=minimal" }
+        );
+        await audit(actor, "manual_password_reset", "admin_user", id, { email: existing.email });
+        return reply(200, { ok: true, message: "Temporary password applied. The user must change it after sign-in." });
+      }
+
+      if (action === "update") {
+        const role = String(body.role || existing.role);
+        const status = String(body.status || existing.status);
+        const fullName = String(body.fullName || "").trim().slice(0, 120);
+        const allowedRoles = ["admin", "maintainer", "editor", "author", "client"];
+        if (!allowedRoles.includes(role) || !["active", "suspended"].includes(status)) {
+          return reply(400, { ok: false, error: "Select a valid role and account status." });
+        }
+        if (actor.profile.role !== "superadmin" && role === "admin") {
+          return reply(403, { ok: false, error: "Only the superadmin can assign administrator access." });
+        }
+        await updateAuthUser(id, { app_metadata: { role } });
+        await privilegedFetch(
+          "/rest/v1/admin_users?id=eq." + encodeURIComponent(id),
+          "PATCH",
+          { role, status, ...(fullName ? { full_name: fullName } : {}) },
+          { Prefer: "return=minimal" }
+        );
+        await audit(actor, "update_user", "admin_user", id, { role, status });
+        return reply(200, { ok: true, message: "User account updated." });
+      }
+
+      return reply(400, { ok: false, error: "Unknown user-management action." });
+    } catch (error) {
+      console.error("VisionHR user management error:", error?.message || "unknown error");
+      return reply(500, { ok: false, error: "User management could not complete the request." });
+    }
+  }
+};
