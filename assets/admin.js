@@ -337,7 +337,9 @@ async function renderUsers() {
       '<div class="table-actions"><button class="small-button" data-user-action="edit" data-id="' + escapeHtml(user.id) + '">Edit</button><button class="small-button" data-user-action="reset" data-id="' + escapeHtml(user.id) + '">Set password</button></div>';
     const crmAccessCell = protectedAccount
       ? '<span class="pill active">Always on</span>'
-      : '<label class="crm-access-toggle"><input type="checkbox" data-user-crm-access data-id="' + escapeHtml(user.id) + '"' + (user.crm_access ? ' checked' : '') + '><span class="crm-toggle-track"></span><small>' + (user.crm_access ? 'Enabled' : 'Not assigned') + '</small></label>';
+      : user.role === "client"
+        ? '<span class="muted">Client portal only</span>'
+        : '<label class="crm-access-toggle"><input type="checkbox" data-user-crm-access data-id="' + escapeHtml(user.id) + '"' + (user.crm_access ? ' checked' : '') + '><span class="crm-toggle-track"></span><small>' + (user.crm_access ? 'Enabled' : 'Not assigned') + '</small></label>';
     return '<tr><td><strong>' + escapeHtml(user.full_name || "Unnamed user") + '</strong><small>' + escapeHtml(user.email) + '</small></td>' +
       '<td>' + escapeHtml(roleLabels[user.role] || user.role) + '</td><td>' + badge(user.status) + '</td>' +
       '<td>' + crmAccessCell + '</td>' +
