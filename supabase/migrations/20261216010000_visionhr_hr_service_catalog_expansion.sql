@@ -74,7 +74,6 @@ ON CONFLICT(service_code) DO UPDATE SET
   category=EXCLUDED.category,
   description=EXCLUDED.description,
   sort_order=EXCLUDED.sort_order,
-  is_active=true,
   updated_at=now();
 
 COMMIT;
