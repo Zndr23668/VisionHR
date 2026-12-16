@@ -475,6 +475,10 @@ async function createBackup(button) {
   button.textContent = "Creating backup…";
   try {
     const result = await storageRequest("backups", "POST", { action: "create" });
+    await writeAudit("create_backup", "website_backup", result.backup.id, {
+      media_files_copied: result.backup.copied_media_count,
+      object_key: result.backup.key
+    });
     toast("Backup saved to B2. " + result.backup.copied_media_count + " media files copied.");
     await renderBackups();
   } catch (error) {
@@ -503,6 +507,10 @@ async function restoreTimeMachine(key) {
       action: "restore",
       snapshot_key: key,
       confirmation
+    });
+    await writeAudit("restore_snapshot", "time_machine", key, {
+      safety_snapshot: result.safety_snapshot.id,
+      restored: result.restored
     });
     toast("Restore completed. Safety snapshot: " + result.safety_snapshot.id);
     await renderTimeMachine();
@@ -713,11 +721,13 @@ document.addEventListener("click", async event => {
   const nav = event.target.closest("[data-view]");
   if (nav) {
     const view = nav.dataset.view;
+    await logActivity("view_section", "admin_section", view, {}, "admin");
     await renderView(view);
     return;
   }
   const link = event.target.closest("[data-view-link]");
   if (link) {
+    await logActivity("view_section", "admin_section", link.dataset.viewLink, {}, "admin");
     await renderView(link.dataset.viewLink);
     return;
   }
