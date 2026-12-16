@@ -28,5 +28,11 @@
     "api/config.js": {
       "maxDuration": 10
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/time-machine",
+      "schedule": "0 18 * * *"
+    }
+  ]
 }
