@@ -4,7 +4,8 @@ import {
   PutObjectCommand,
   DeleteObjectCommand,
   HeadObjectCommand,
-  ListObjectsV2Command
+  ListObjectsV2Command,
+  CopyObjectCommand
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
@@ -124,4 +125,57 @@ export async function createB2DownloadUrl(key, expiresIn = 3600) {
 export async function headB2Object(key) {
   const { bucket } = getB2Config();
   return getB2Client().send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+}
+
+
+export async function listB2Objects(prefix) {
+  const { bucket } = getB2Config();
+  const objects = [];
+  let continuationToken;
+  do {
+    const page = await getB2Client().send(new ListObjectsV2Command({
+      Bucket: bucket,
+      Prefix: prefix,
+      ContinuationToken: continuationToken,
+      MaxKeys: 1000
+    }));
+    for (const item of page.Contents || []) {
+      if (item.Key) objects.push({
+        key: item.Key,
+        size: Number(item.Size || 0),
+        last_modified: item.LastModified ? item.LastModified.toISOString() : null
+      });
+    }
+    continuationToken = page.IsTruncated ? page.NextContinuationToken : undefined;
+  } while (continuationToken);
+  return objects;
+}
+
+export async function writeB2Buffer(key, buffer, contentType = "application/octet-stream", contentEncoding) {
+  const { bucket } = getB2Config();
+  await getB2Client().send(new PutObjectCommand({
+    Bucket: bucket,
+    Key: key,
+    Body: buffer,
+    ContentType: contentType,
+    ...(contentEncoding ? { ContentEncoding: contentEncoding } : {}),
+    CacheControl: "no-store"
+  }));
+}
+
+export async function readB2Buffer(key) {
+  const { bucket } = getB2Config();
+  const response = await getB2Client().send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+  return response.Body ? Buffer.from(await response.Body.transformToByteArray()) : Buffer.alloc(0);
+}
+
+export async function copyB2Object(sourceKey, destinationKey) {
+  const { bucket } = getB2Config();
+  const copySource = "/" + bucket + "/" + sourceKey.split("/").map(encodeURIComponent).join("/");
+  await getB2Client().send(new CopyObjectCommand({
+    Bucket: bucket,
+    Key: destinationKey,
+    CopySource: copySource,
+    MetadataDirective: "COPY"
+  }));
 }
