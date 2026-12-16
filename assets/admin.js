@@ -118,7 +118,7 @@ function setIdentity() {
   $("#topbar-user-name").textContent = name;
   $("#user-avatar").textContent = initials(name);
   const isSuperadmin = currentProfile.role === "superadmin";
-  $("[data-superadmin-only]").forEach(item => { item.hidden = !isSuperadmin; });
+  $$("[data-superadmin-only]").forEach(item => { item.hidden = !isSuperadmin; });
 }
 async function enterWorkspace() {
   setIdentity();
