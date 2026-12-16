@@ -40,6 +40,29 @@ function enterPortal() {
   if (profile.must_change_password) show("client-password-view");
   else show("client-workspace");
 }
+async function logClientActivity(action, entityType = "session", entityId = "client-portal", details = {}) {
+  try {
+    const current = (await supabase.auth.getSession()).data.session;
+    if (!current?.access_token) return;
+    await fetch("/api/activity", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + current.access_token
+      },
+      body: JSON.stringify({
+        action,
+        entity_type: entityType,
+        entity_id: entityId,
+        details,
+        source_app: "client_portal"
+      }),
+      cache: "no-store"
+    });
+  } catch (error) {
+    console.warn("Client portal activity could not be recorded:", error?.message || "unknown error");
+  }
+}
 async function login(event) {
   event.preventDefault();
   errorMessage("#client-login-error", "");
@@ -52,6 +75,7 @@ async function login(event) {
     });
     if (result.error) throw result.error;
     await loadProfile();
+    await logClientActivity("login", "session", "client-portal", { role: profile.role });
     enterPortal();
   } catch (error) {
     errorMessage("#client-login-error", error.message || "Could not sign in.");
@@ -85,6 +109,7 @@ async function changePassword(event) {
   }
 }
 async function signOut() {
+  await logClientActivity("logout", "session", "client-portal");
   await supabase.auth.signOut();
   user = null;
   profile = null;
