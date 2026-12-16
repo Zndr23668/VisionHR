@@ -118,8 +118,8 @@ function setIdentity() {
   $("#topbar-user-name").textContent = name;
   $("#user-avatar").textContent = initials(name);
   const isSuperadmin = currentProfile.role === "superadmin";
-  $("[data-superadmin-only]").forEach(item => { item.hidden = !isSuperadmin; });
-  $("[data-crm-only]").forEach(item => { item.hidden = !(isSuperadmin || currentProfile.crm_access === true); });
+  $$("[data-superadmin-only]").forEach(item => { item.hidden = !isSuperadmin; });
+  $$("[data-crm-only]").forEach(item => { item.hidden = !(isSuperadmin || currentProfile.crm_access === true); });
 }
 async function enterWorkspace() {
   setIdentity();
