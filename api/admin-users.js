@@ -53,7 +53,7 @@ async function identifyCaller(request) {
   const user = await authResponse.json();
 
   const rows = await privilegedFetch(
-    "/rest/v1/admin_users?select=id,email,full_name,role,status,must_change_password&id=eq." + encodeURIComponent(user.id),
+    "/rest/v1/admin_users?select=id,email,full_name,role,status,must_change_password,crm_access&id=eq." + encodeURIComponent(user.id),
     "GET"
   );
   const profile = Array.isArray(rows) ? rows[0] : null;
@@ -108,11 +108,21 @@ export default {
       const actor = await identifyCaller(request);
       if (actor.error) return reply(actor.status, { ok: false, error: actor.error });
       const canManageUsers = ["superadmin", "admin"].includes(actor.profile.role);
+      const canManageCrm = actor.profile.role === "superadmin" || actor.profile.crm_access === true;
       if (request.method !== "GET" && !canManageUsers && !(request.method === "PATCH")) {
         return reply(403, { ok: false, error: "You do not have permission to manage this account." });
       }
 
       if (request.method === "GET") {
+        const url = new URL(request.url);
+        if (url.searchParams.get("portalClients") === "1") {
+          if (!canManageCrm) return reply(403, { ok: false, error: "Client management access is required." });
+          const users = await privilegedFetch(
+            "/rest/v1/admin_users?select=id,email,full_name,role,status,must_change_password&role=eq.client&status=eq.active&order=full_name.asc",
+            "GET"
+          );
+          return reply(200, { ok: true, users: users || [] });
+        }
         if (!canManageUsers) return reply(403, { ok: false, error: "Administrator access is required." });
         const users = await privilegedFetch(
           "/rest/v1/admin_users?select=id,email,full_name,role,status,must_change_password,crm_access,created_at,updated_at&order=created_at.desc",
@@ -149,12 +159,18 @@ export default {
       }
 
       if (request.method === "POST") {
-        if (!canManageUsers) return reply(403, { ok: false, error: "Administrator access is required." });
+        const role = String(body.role || "author");
+        if (role === "client" ? !canManageCrm : !canManageUsers) return reply(403, { ok: false, error: role === "client" ? "Client management access is required." : "Administrator access is required." });
         const email = String(body.email || "").trim().toLowerCase();
         const fullName = String(body.fullName || "").trim().slice(0, 120);
-        const role = String(body.role || "author");
         const password = String(body.password || "");
-        const crmAccess = body.crmAccess === true;
+        const crmAccess = role === "superadmin" || body.crmAccess === true;
+        const clientId = String(body.clientId || "");
+        if (role === "client" && clientId && !/^[0-9a-f-]{36}$/i.test(clientId)) return reply(400, { ok: false, error: "Invalid client account reference." });
+        if (role === "client" && clientId) {
+          const clientRows = await privilegedFetch("/rest/v1/hr_clients?select=id&id=eq." + encodeURIComponent(clientId) + "&limit=1", "GET");
+          if (!Array.isArray(clientRows) || !clientRows.length) return reply(404, { ok: false, error: "Client record was not found." });
+        }
         const allowed = ["admin", "maintainer", "editor", "author", "client"];
         if (!email || email.indexOf("@") < 1 || email.indexOf("@") === email.length - 1 || email.slice(email.indexOf("@") + 1).indexOf(".") < 1 || email.indexOf(" ") !== -1) {
           return reply(400, { ok: false, error: "Enter a valid email address." });
@@ -172,20 +188,53 @@ export default {
         await privilegedFetch("/rest/v1/admin_users?on_conflict=id", "POST", {
           id, email, full_name: fullName, role, status: "active", must_change_password: true, crm_access: crmAccess
         }, { Prefer: "resolution=merge-duplicates,return=minimal" });
-        await audit(request, actor, "create_user", "admin_user", id, { email, role });
+        if (role === "client" && clientId) {
+          await privilegedFetch("/rest/v1/hr_client_portal_users?on_conflict=client_id,user_id", "POST", {
+            client_id: clientId, user_id: id, contact_name: fullName, email,
+            is_primary: false, status: "active", created_by: actor.user.id
+          }, { Prefer: "resolution=merge-duplicates,return=minimal" });
+          await privilegedFetch("/rest/v1/hr_clients?id=eq." + encodeURIComponent(clientId), "PATCH", {
+            portal_enabled: true, updated_by: actor.user.id, updated_at: new Date().toISOString()
+          }, { Prefer: "return=minimal" });
+        }
+        await audit(request, actor, "create_user", "admin_user", id, { email, role, client_id: clientId || null });
         return reply(201, {
           ok: true,
           user: { id, email, full_name: fullName, role, status: "active", must_change_password: true, crm_access: crmAccess }
         });
       }
 
+      if (action === "link_client" || action === "unlink_client") {
+        if (!canManageCrm) return reply(403, { ok: false, error: "Client management access is required." });
+        const id = String(body.id || "");
+        const clientId = String(body.clientId || "");
+        if (!/^[0-9a-f-]{36}$/i.test(id) || !/^[0-9a-f-]{36}$/i.test(clientId)) return reply(400, { ok: false, error: "A valid user and client are required." });
+        const existingClientRows = await privilegedFetch("/rest/v1/admin_users?select=id,role,status,email,full_name&id=eq." + encodeURIComponent(id) + "&limit=1", "GET");
+        const portalUser = Array.isArray(existingClientRows) ? existingClientRows[0] : null;
+        if (!portalUser || portalUser.role !== "client" || portalUser.status !== "active") return reply(400, { ok: false, error: "Only an active client portal account can be linked." });
+        const clientRows = await privilegedFetch("/rest/v1/hr_clients?select=id&id=eq." + encodeURIComponent(clientId) + "&limit=1", "GET");
+        if (!Array.isArray(clientRows) || !clientRows.length) return reply(404, { ok: false, error: "Client record was not found." });
+        if (action === "link_client") {
+          await privilegedFetch("/rest/v1/hr_client_portal_users?on_conflict=client_id,user_id", "POST", {
+            client_id: clientId, user_id: id, contact_name: portalUser.full_name || "", email: portalUser.email || "",
+            status: "active", created_by: actor.user.id
+          }, { Prefer: "resolution=merge-duplicates,return=minimal" });
+          await privilegedFetch("/rest/v1/hr_clients?id=eq." + encodeURIComponent(clientId), "PATCH", { portal_enabled: true, updated_at: new Date().toISOString() }, { Prefer: "return=minimal" });
+        } else {
+          await privilegedFetch("/rest/v1/hr_client_portal_users?client_id=eq." + encodeURIComponent(clientId) + "&user_id=eq." + encodeURIComponent(id), "DELETE");
+          const links = await privilegedFetch("/rest/v1/hr_client_portal_users?select=id&client_id=eq." + encodeURIComponent(clientId) + "&status=eq.active", "GET");
+          if (!links.length) await privilegedFetch("/rest/v1/hr_clients?id=eq." + encodeURIComponent(clientId), "PATCH", { portal_enabled: false, updated_at: new Date().toISOString() }, { Prefer: "return=minimal" });
+        }
+        await audit(request, actor, action, "hr_client_portal_user", id, { client_id: clientId });
+        return reply(200, { ok: true, message: action === "link_client" ? "Client portal account linked." : "Client portal account unlinked." });
+      }
       if (!canManageUsers) return reply(403, { ok: false, error: "Administrator access is required." });
       const id = String(body.id || "");
       if (!/^[0-9a-f-]{36}$/i.test(id)) return reply(400, { ok: false, error: "Invalid user ID." });
       if (id === actor.user.id) return reply(400, { ok: false, error: "You cannot change your own access role or status here." });
 
       const rows = await privilegedFetch(
-        "/rest/v1/admin_users?select=id,email,role,status&id=eq." + encodeURIComponent(id),
+        "/rest/v1/admin_users?select=id,email,role,status,crm_access&id=eq." + encodeURIComponent(id),
         "GET"
       );
       const existing = Array.isArray(rows) ? rows[0] : null;
@@ -212,7 +261,7 @@ export default {
         const role = String(body.role || existing.role);
         const status = String(body.status || existing.status);
         const fullName = String(body.fullName || "").trim().slice(0, 120);
-        const crmAccess = existing.role === "superadmin" ? true : (typeof body.crmAccess === "boolean" ? body.crmAccess : existing.crm_access === true);
+        const crmAccess = existing.role === "superadmin" || role === "superadmin" ? true : (typeof body.crmAccess === "boolean" ? body.crmAccess : existing.crm_access === true);
         const allowedRoles = ["admin", "maintainer", "editor", "author", "client"];
         if (!allowedRoles.includes(role) || !["active", "suspended"].includes(status)) {
           return reply(400, { ok: false, error: "Select a valid role and account status." });
