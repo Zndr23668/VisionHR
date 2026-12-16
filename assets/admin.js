@@ -492,7 +492,7 @@ async function renderTimeMachine() {
   const result = await storageRequest("time-machine");
   const rows = result.snapshots || [];
   $("#view-content").innerHTML =
-    '<section class="form-panel"><h3>Automatic daily restore points</h3><p>Each daily snapshot stores website content, media references, admin settings, integration settings and the application version in B2. Media binaries remain in the media bucket; account passwords and authentication sessions are never included.</p><div class="setting-row"><div><strong>Schedule</strong><p>Every day at 2:00 AM Philippines time</p></div>' + badge("daily") + '</div></section>' +
+    '<section class="form-panel"><h3>Automatic daily restore points</h3><p>Each daily snapshot stores website content, media references, admin settings, integration settings and the application version in B2. Media binaries remain in the media bucket; account passwords and authentication sessions are never included.</p><div class="setting-row"><div><strong>Schedule</strong><p>Every day at 2:00 AM Philippines time</p></div>' + badge("daily") + '</div><div class="form-actions"><button class="button primary" data-create-time-machine>Create restore point now</button></div></section>' +
     '<section class="table-panel"><div class="table-toolbar"><strong>Available restore points</strong><span>' + rows.length + ' snapshots</span></div>' +
     (rows.length ? '<table class="data-table"><thead><tr><th>Snapshot date</th><th>Saved application version</th><th>Size</th><th>Restore</th></tr></thead><tbody>' +
     rows.map(item => {
@@ -503,6 +503,22 @@ async function renderTimeMachine() {
     }).join("") +
     '</tbody></table>' : '<div class="empty-card" style="border:0;box-shadow:none"><div class="empty-icon">↶</div><h3>No restore points yet</h3><p>The first restore point will appear after the scheduled daily snapshot runs.</p></div>') +
     '</section><div class="inline-note"><strong>Restore behavior:</strong> A safety snapshot is created first. Restore replaces website content and media metadata and reapplies saved admin settings and integrations. It does not roll back user passwords, account access, activity history or deployed application code.</div>';
+}
+async function createTimeMachineSnapshot(button) {
+  button.disabled = true;
+  button.textContent = "Creating restore point…";
+  try {
+    const result = await storageRequest("time-machine", "POST", { action: "create_snapshot" });
+    await writeAudit("create_time_machine_snapshot", "time_machine", result.snapshot.id, {
+      object_key: result.snapshot.key
+    });
+    toast("Restore point saved to B2.");
+    await renderTimeMachine();
+  } catch (error) {
+    toast(error.message, true);
+    button.disabled = false;
+    button.textContent = "Create restore point now";
+  }
 }
 async function restoreTimeMachine(key) {
   const confirmation = window.prompt("This will replace the current website content and media metadata with the selected restore point. A safety snapshot will be created first. Type RESTORE to continue.");
@@ -746,6 +762,8 @@ document.addEventListener("click", async event => {
   if (retry) await renderView(retry.dataset.retryView);
   const backup = event.target.closest("[data-create-backup]");
   if (backup) await createBackup(backup);
+  const snapshotNow = event.target.closest("[data-create-time-machine]");
+  if (snapshotNow) await createTimeMachineSnapshot(snapshotNow);
   const restore = event.target.closest("[data-restore-snapshot]");
   if (restore) await restoreTimeMachine(restore.dataset.restoreSnapshot);
 });
