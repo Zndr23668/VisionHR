@@ -78,7 +78,7 @@ async function audit(request, actor, action, entityType, entityId, details) {
       action,
       entity_type: entityType,
       entity_id: String(entityId || ""),
-      details: { ...(details || {}), source_app: "admin", request: requestDetails }
+      details: { ...(details || {}), source_app: request.headers.get("x-visionhr-app") || "admin", request: requestDetails }
     }, { Prefer: "return=minimal" });
   } catch (error) {
     console.error("VisionHR audit log write failed:", error?.message || "unknown error");
