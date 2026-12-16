@@ -48,6 +48,38 @@ CREATE TABLE IF NOT EXISTS public.hr_client_portal_users (
 );
 CREATE INDEX IF NOT EXISTS hr_client_portal_users_user_idx ON public.hr_client_portal_users(user_id,status);
 
+-- Preserve existing client-role accounts by turning each unlinked login into a
+-- provisional client record and linking the existing portal user to it.
+WITH legacy_accounts AS (
+  SELECT u.id AS user_id, u.email, u.full_name
+  FROM public.admin_users u
+  WHERE u.role = 'client' AND u.status = 'active'
+    AND NOT EXISTS (
+      SELECT 1 FROM public.hr_client_portal_users p WHERE p.user_id = u.id
+    )
+),
+new_clients AS (
+  INSERT INTO public.hr_clients (
+    legal_name, display_name, main_email, status, portal_enabled, internal_notes, created_by, updated_by
+  )
+  SELECT
+    COALESCE(NULLIF(trim(l.full_name), ''), l.email),
+    COALESCE(NULLIF(trim(l.full_name), ''), l.email),
+    l.email, 'active', true,
+    'Imported from an existing VisionHR client login. Confirm the legal organization name and complete the account profile.',
+    l.user_id, l.user_id
+  FROM legacy_accounts l
+  RETURNING id, main_email
+)
+INSERT INTO public.hr_client_portal_users (
+  client_id, user_id, contact_name, email, is_primary, status
+)
+SELECT c.id, l.user_id, l.full_name, l.email, true, 'active'
+FROM new_clients c
+JOIN legacy_accounts l ON lower(l.email) = lower(c.main_email)
+ON CONFLICT(client_id,user_id) DO NOTHING;
+
+
 CREATE TABLE IF NOT EXISTS public.hr_service_catalog (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   service_code text NOT NULL UNIQUE,
