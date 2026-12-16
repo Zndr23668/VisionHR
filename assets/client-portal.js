@@ -96,7 +96,8 @@ async function changePassword(event) {
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",
-        Authorization: "Bearer " + current.access_token
+        Authorization: "Bearer " + current.access_token,
+        "X-VisionHR-App": "client_portal"
       },
       body: JSON.stringify({ action: "change_my_password", password })
     });
