@@ -22,7 +22,7 @@
       <div class="client-intro">
         <p class="eyebrow">VISIONS HUMAN RESOURCE SERVICES</p>
         <h1>Your HR support,<br><em>all in one place.</em></h1>
-        <p>Secure access to resources and updates shared with your organization by the Visions HR team.</p>
+        <p>Secure access to HR documents, agreements, service updates and direct support from your Visions HR team.</p>
         <div class="client-assurance"><span>◇</span> PRIVATE CLIENT ACCESS</div>
       </div>
       <div class="client-login-wrap">
@@ -39,19 +39,9 @@
             <p id="client-login-error" class="error-message" role="alert" hidden></p>
             <button class="primary-button" type="submit">Sign in securely <span>→</span></button>
           </form>
-          <div class="manual-reset"><strong>Password assistance</strong><p>For a password reset, contact your Visions HR representative. Passwords are reset manually; no password-reset email is sent.</p></div>
+          <div class="manual-reset"><strong>Password assistance</strong><p>Contact your Visions HR representative for account access or a password reset. Accounts are created and managed by Visions HR.</p></div>
         </div>
         <a class="back-link" href="/">← Back to the public website</a>
-      </div>
-    </section>
-
-    <section id="client-workspace" class="client-workspace" hidden>
-      <div class="client-welcome"><div><p class="eyebrow">CLIENT WORKSPACE</p><h1>Welcome, <span id="client-name">Client</span>.</h1><p>Your private Visions HR workspace.</p></div><span class="account-status">Account active</span></div>
-      <div class="client-content-card">
-        <span class="empty-symbol">▤</span>
-        <h2>No shared documents yet</h2>
-        <p>When Visions HR shares documents or resources with your organization, they will appear here.</p>
-        <a class="contact-link" href="/contact-us/">Contact Visions HR <span>↗</span></a>
       </div>
     </section>
 
@@ -60,7 +50,7 @@
         <span class="card-mark">◇</span>
         <p class="eyebrow">ACCOUNT SECURITY</p>
         <h2>Change your temporary password</h2>
-        <p class="muted">Please set a personal password before accessing your client portal.</p>
+        <p class="muted">Please set a personal password before accessing your client workspace.</p>
         <form id="client-password-form">
           <label for="client-new-password">New password</label>
           <input id="client-new-password" type="password" minlength="12" required autocomplete="new-password">
@@ -71,8 +61,31 @@
         </form>
       </div>
     </section>
+
+    <section id="client-workspace" class="client-workspace" hidden>
+      <div class="client-welcome">
+        <div><p class="eyebrow">CLIENT WORKSPACE</p><h1>Welcome, <span id="client-name">Client</span>.</h1><p id="client-company-name">Your private Visions HR workspace.</p></div>
+        <span class="account-status">Account active</span>
+      </div>
+      <div class="client-portal-layout">
+        <nav class="client-side-nav" aria-label="Client portal sections">
+          <button class="active" data-client-view="overview">Overview</button>
+          <button data-client-view="services">HR services</button>
+          <button data-client-view="documents">Documents & approvals <span id="pending-doc-count">0</span></button>
+          <button data-client-view="uploads">Send files to HR</button>
+          <button data-client-view="support">Support inbox <span id="open-ticket-count">0</span></button>
+          <button data-client-view="updates">Tasks & updates</button>
+        </nav>
+        <div class="client-main">
+          <div class="client-section-head"><div><p class="eyebrow" id="client-section-kicker">YOUR ACCOUNT</p><h2 id="client-section-title">Overview</h2><p id="client-section-description">Your HR service relationship at a glance.</p></div></div>
+          <div id="client-view-content" aria-live="polite"><div class="client-loading">Loading your client workspace…</div></div>
+        </div>
+      </div>
+    </section>
   </main>
   <footer>© <span id="client-year"></span> Visions Human Resource Services <span>·</span> Private client access</footer>
+  <div id="client-modal-root"></div>
+  <div id="client-toast" role="status" aria-live="polite"></div>
   <script type="module" src="/assets/client-portal.js"></script>
 </body>
 </html>
