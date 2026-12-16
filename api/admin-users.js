@@ -115,7 +115,7 @@ export default {
       if (request.method === "GET") {
         if (!canManageUsers) return reply(403, { ok: false, error: "Administrator access is required." });
         const users = await privilegedFetch(
-          "/rest/v1/admin_users?select=id,email,full_name,role,status,must_change_password,created_at,updated_at&order=created_at.desc",
+          "/rest/v1/admin_users?select=id,email,full_name,role,status,must_change_password,crm_access,created_at,updated_at&order=created_at.desc",
           "GET"
         );
         return reply(200, { ok: true, users: users || [] });
@@ -154,6 +154,7 @@ export default {
         const fullName = String(body.fullName || "").trim().slice(0, 120);
         const role = String(body.role || "author");
         const password = String(body.password || "");
+        const crmAccess = body.crmAccess === true;
         const allowed = ["admin", "maintainer", "editor", "author", "client"];
         if (!email || email.indexOf("@") < 1 || email.indexOf("@") === email.length - 1 || email.slice(email.indexOf("@") + 1).indexOf(".") < 1 || email.indexOf(" ") !== -1) {
           return reply(400, { ok: false, error: "Enter a valid email address." });
@@ -169,12 +170,12 @@ export default {
         const id = created?.id || created?.user?.id;
         if (!id) throw new Error("Supabase did not return a new user ID.");
         await privilegedFetch("/rest/v1/admin_users?on_conflict=id", "POST", {
-          id, email, full_name: fullName, role, status: "active", must_change_password: true
+          id, email, full_name: fullName, role, status: "active", must_change_password: true, crm_access: crmAccess
         }, { Prefer: "resolution=merge-duplicates,return=minimal" });
         await audit(request, actor, "create_user", "admin_user", id, { email, role });
         return reply(201, {
           ok: true,
-          user: { id, email, full_name: fullName, role, status: "active", must_change_password: true }
+          user: { id, email, full_name: fullName, role, status: "active", must_change_password: true, crm_access: crmAccess }
         });
       }
 
@@ -211,6 +212,7 @@ export default {
         const role = String(body.role || existing.role);
         const status = String(body.status || existing.status);
         const fullName = String(body.fullName || "").trim().slice(0, 120);
+        const crmAccess = existing.role === "superadmin" ? true : (typeof body.crmAccess === "boolean" ? body.crmAccess : existing.crm_access === true);
         const allowedRoles = ["admin", "maintainer", "editor", "author", "client"];
         if (!allowedRoles.includes(role) || !["active", "suspended"].includes(status)) {
           return reply(400, { ok: false, error: "Select a valid role and account status." });
@@ -222,10 +224,10 @@ export default {
         await privilegedFetch(
           "/rest/v1/admin_users?id=eq." + encodeURIComponent(id),
           "PATCH",
-          { role, status, ...(fullName ? { full_name: fullName } : {}) },
+          { role, status, crm_access: crmAccess, ...(fullName ? { full_name: fullName } : {}) },
           { Prefer: "return=minimal" }
         );
-        await audit(request, actor, "update_user", "admin_user", id, { role, status });
+        await audit(request, actor, "update_user", "admin_user", id, { role, status, crm_access: crmAccess });
         return reply(200, { ok: true, message: "User account updated." });
       }
 
