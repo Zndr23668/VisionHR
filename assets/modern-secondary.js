@@ -1,0 +1,56 @@
+(() => {
+  const body = document.body;
+  if (!body || body.classList.contains('modern-secondary-page')) return;
+  body.classList.add('modern-secondary-page');
+  const headerHtml = [
+    '<header class="site-header" id="top"><div class="container nav-wrap">',
+    '<a class="brand" href="/" aria-label="Visions Human Resource Services home"><img src="/wp-content/uploads/2026/05/New-Logo.png" alt="Visions Human Resource Services"></a>',
+    '<button class="menu-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="primary-nav"><span></span><span></span></button>',
+    '<nav class="primary-nav" id="primary-nav" aria-label="Main navigation">',
+    '<a class="nav-home" href="/">Home</a><a href="/about-us/">About</a>',
+    '<details class="nav-dropdown"><summary aria-haspopup="true">Services <span class="dropdown-chevron" aria-hidden="true">⌄</span></summary><div class="dropdown-panel">',
+    '<a class="dropdown-overview" href="/our-services/">All services <span>↗</span></a><a href="/service-plus/">Retainer Program</a><a href="/startup-hr-consulting/">Startup &amp; HR Consulting</a><a href="/accounting-tax-help/">Accounting &amp; Tax Help</a><a href="/ai-integration/">AI Integration</a>',
+    '</div></details><a href="/blog-list/">News</a>',
+    '<a class="nav-portal" href="/client-portal/">Client Portal <span aria-hidden="true">↗</span></a>',
+    '<a class="nav-backend" href="/backend-portal/">Backend Portal <span aria-hidden="true">↗</span></a>',
+    '<a class="nav-crm" href="/visionhr-crm/">VisionHR CRM <span aria-hidden="true">↗</span></a>',
+    '<a class="nav-cta" href="/contact-us/">Contact Us <span aria-hidden="true">↗</span></a></nav></div></header>'
+  ].join('');
+  const footerHtml = [
+    '<footer class="modern-secondary-footer"><div class="container footer-main">',
+    '<a class="brand-footer" href="/" aria-label="Visions Human Resource Services home"><img src="/wp-content/uploads/2026/05/New-Logo.png" alt="Visions Human Resource Services"></a>',
+    '<p class="footer-copy">Trusted HR support focused on people, compliance, and practical business solutions.</p>',
+    '<div class="footer-details"><div><strong>Offices</strong><span>68 N Plank Rd., 2nd FL, Newburgh, NY 12550</span><span>2180 Waterview Dr Unit 1014, North Myrtle Beach, SC 29582</span></div>',
+    '<div><strong>Services</strong><a href="/our-services/">Explore our services</a><a href="/service-plus/">Retainer Program</a><a href="/blog-list/">News &amp; Updates</a></div>',
+    '<div><strong>Get in Touch</strong><a href="tel:+18434270837">+1 843 427 0837</a><a href="mailto:info@visionshr.com">info@visionshr.com</a><a href="/contact-us/">Contact Us</a></div></div></div>',
+    '<div class="container footer-bottom"><div class="footer-bottom-inner"><span>© <span id="modern-secondary-year">2026</span> Visions Human Resource Services. All rights reserved.</span><a href="#top">Back to top ↑</a></div></div></footer>'
+  ].join('');
+  const titleMeta = document.querySelector('meta[property="og:title"]');
+  let pageTitle = (titleMeta && titleMeta.content) || document.title || 'Visions Human Resource Services';
+  pageTitle = pageTitle.replace(/\s*[–—-]\s*Visions Human Resource Services.*$/i, '').trim();
+  if (!pageTitle || pageTitle.toLowerCase() === 'visions human resource services') pageTitle = 'Visions Human Resource Services';
+  const pageWrap = document.querySelector('.page_wrap') || body;
+  const headerNode = document.createElement('div'); headerNode.innerHTML = headerHtml;
+  pageWrap.insertBefore(headerNode.firstElementChild, pageWrap.firstChild);
+  const content = document.querySelector('.page_content_wrap') || document.querySelector('main') || document.querySelector('#content');
+  if (content) {
+    content.id = 'modern-secondary-content'; content.classList.add('modern-secondary-content');
+    const hero = document.createElement('section'); hero.className = 'modern-secondary-hero';
+    const safeTitle = pageTitle.replace(/[<>&"]/g, '');
+    hero.innerHTML = '<div class="container"><div class="modern-secondary-breadcrumb"><a href="/">Home</a><span>›</span><span>' + safeTitle + '</span></div><h1>' + safeTitle + '</h1><p>Experienced HR guidance, practical solutions, and people-first support for your workplace.</p></div>';
+    content.parentNode.insertBefore(hero, content);
+    const firstTitle = content.querySelector('.post_content h1, .elementor h1, article h1');
+    if (firstTitle) firstTitle.classList.add('modern-secondary-main-title');
+  }
+  body.querySelectorAll('.goahead_skip_link').forEach(link => link.setAttribute('tabindex', '-1'));
+  const footerNode = document.createElement('div'); footerNode.innerHTML = footerHtml; pageWrap.appendChild(footerNode.firstElementChild);
+  const nav = document.querySelector('#primary-nav'); const toggle = document.querySelector('.menu-toggle');
+  const closeMenu = () => { if (!nav || !toggle) return; nav.classList.remove('is-open'); toggle.setAttribute('aria-expanded', 'false'); toggle.setAttribute('aria-label', 'Open navigation'); };
+  if (nav && toggle) {
+    toggle.addEventListener('click', () => { const open = toggle.getAttribute('aria-expanded') === 'true'; toggle.setAttribute('aria-expanded', String(!open)); toggle.setAttribute('aria-label', open ? 'Open navigation' : 'Close navigation'); nav.classList.toggle('is-open', !open); });
+    nav.querySelectorAll('a').forEach(link => link.addEventListener('click', () => { nav.querySelectorAll('.nav-dropdown[open]').forEach(item => item.removeAttribute('open')); closeMenu(); }));
+    document.addEventListener('click', event => { if (!event.target.closest('.nav-dropdown')) nav.querySelectorAll('.nav-dropdown[open]').forEach(item => item.removeAttribute('open')); if (!nav.contains(event.target) && !toggle.contains(event.target)) closeMenu(); });
+    document.addEventListener('keydown', event => { if (event.key === 'Escape') { closeMenu(); toggle.focus(); } });
+  }
+  const year = document.querySelector('#modern-secondary-year'); if (year) year.textContent = String(new Date().getFullYear());
+})();
