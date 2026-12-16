@@ -115,7 +115,12 @@
           <button class="nav-item" type="button" data-view="users"><span class="nav-icon">♙</span> Users & access</button>
           <button class="nav-item" type="button" data-view="settings"><span class="nav-icon">⚙</span> Website settings</button>
           <button class="nav-item" type="button" data-view="integrations"><span class="nav-icon">⌘</span> Integrations</button>
-          <button class="nav-item" type="button" data-view="audit"><span class="nav-icon">◷</span> Audit history</button>
+          <button class="nav-item" type="button" data-view="audit" data-superadmin-only hidden><span class="nav-icon">◷</span> Activity log</button>
+        </nav>
+        <p class="nav-group-title" data-superadmin-only hidden>SYSTEM</p>
+        <nav class="side-nav" aria-label="System protection">
+          <button class="nav-item" type="button" data-view="backups" data-superadmin-only hidden><span class="nav-icon">▣</span> Snapshots & backups</button>
+          <button class="nav-item" type="button" data-view="time-machine" data-superadmin-only hidden><span class="nav-icon">↶</span> Time Machine</button>
         </nav>
         <p class="nav-group-title content-nav-title">CONTENTS</p>
         <nav class="side-nav" aria-label="Content management">
