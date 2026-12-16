@@ -164,7 +164,7 @@ export default {
         const email = String(body.email || "").trim().toLowerCase();
         const fullName = String(body.fullName || "").trim().slice(0, 120);
         const password = String(body.password || "");
-        const crmAccess = role === "superadmin" || body.crmAccess === true;
+        const crmAccess = role === "superadmin" || (role !== "client" && body.crmAccess === true);
         const clientId = String(body.clientId || "");
         if (role === "client" && clientId && !/^[0-9a-f-]{36}$/i.test(clientId)) return reply(400, { ok: false, error: "Invalid client account reference." });
         if (role === "client" && clientId) {
@@ -261,7 +261,7 @@ export default {
         const role = String(body.role || existing.role);
         const status = String(body.status || existing.status);
         const fullName = String(body.fullName || "").trim().slice(0, 120);
-        const crmAccess = existing.role === "superadmin" || role === "superadmin" ? true : (typeof body.crmAccess === "boolean" ? body.crmAccess : existing.crm_access === true);
+        const crmAccess = role === "superadmin" ? true : (role === "client" ? false : (typeof body.crmAccess === "boolean" ? body.crmAccess : existing.crm_access === true));
         const allowedRoles = ["admin", "maintainer", "editor", "author", "client"];
         if (!allowedRoles.includes(role) || !["active", "suspended"].includes(status)) {
           return reply(400, { ok: false, error: "Select a valid role and account status." });
