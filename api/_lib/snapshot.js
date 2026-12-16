@@ -128,15 +128,30 @@ export async function createSnapshot(kind = "time-machine", includeMediaCopies =
   };
 }
 
-export async function listSnapshots(prefix) {
+export async function listSnapshots(prefix, includeDetails = false) {
   const objects = await listB2Objects(prefix);
   const snapshots = objects
     .filter(item => item.key.endsWith(".json.gz"))
-    .sort((a, b) => String(b.last_modified || "").localeCompare(String(a.last_modified || "")));
-  return snapshots.map(item => ({
-    key: item.key,
-    size_bytes: item.size,
-    created_at: item.last_modified
+    .sort((a, b) => String(b.last_modified || "").localeCompare(String(a.last_modified || "")))
+    .slice(0, 90);
+  return await Promise.all(snapshots.map(async item => {
+    const result = {
+      key: item.key,
+      size_bytes: item.size,
+      created_at: item.last_modified
+    };
+    if (includeDetails) {
+      try {
+        const raw = gunzipSync(await readB2Buffer(item.key)).toString("utf8");
+        const saved = JSON.parse(raw);
+        result.application = saved.application || null;
+        result.content_count = saved.b2?.content_records?.length || 0;
+        result.media_count = saved.b2?.media_metadata?.length || 0;
+      } catch {
+        result.details_unavailable = true;
+      }
+    }
+    return result;
   }));
 }
 
