@@ -117,6 +117,8 @@ function setIdentity() {
   $("#sidebar-user-role").textContent = roleLabels[currentProfile.role] || currentProfile.role;
   $("#topbar-user-name").textContent = name;
   $("#user-avatar").textContent = initials(name);
+  const isSuperadmin = currentProfile.role === "superadmin";
+  $("[data-superadmin-only]").forEach(item => { item.hidden = !isSuperadmin; });
 }
 async function enterWorkspace() {
   setIdentity();
@@ -139,6 +141,7 @@ async function handleLogin(event) {
     const result = await supabase.auth.signInWithPassword({ email, password });
     if (result.error) throw result.error;
     await loadProfile();
+    await logActivity("login", "session", "admin", { role: currentProfile.role }, "admin");
     await enterWorkspace();
   } catch (error) {
     errorEl.textContent = error.message || "Sign-in failed. Check your email and password.";
@@ -222,6 +225,7 @@ async function storageRequest(endpoint, method = "GET", body) {
   return data;
 }
 async function signOut() {
+  try { await logActivity("logout", "session", "admin", {}, "admin"); } catch {}
   await supabase.auth.signOut();
   currentUser = null; currentProfile = null; currentSession = null;
   showOnly("login-view");
@@ -262,7 +266,7 @@ async function renderView(view) {
   const allowedSettings = ["superadmin", "admin", "maintainer"].includes(currentProfile.role);
   if (view === "users" && !allowedAdmin) view = "overview";
   if ((view === "settings" || view === "integrations") && !allowedSettings) view = "overview";
-  if (view === "audit" && !allowedAdmin) view = "overview";
+  if (["audit", "backups", "time-machine"].includes(view) && currentProfile.role !== "superadmin") view = "overview";
   if (view === "media" && !["superadmin", "admin", "maintainer", "editor"].includes(currentProfile.role)) view = "overview";
   currentView = view;
   setActiveNav(view);
@@ -272,6 +276,8 @@ async function renderView(view) {
     if (view === "settings") return await renderSettings();
     if (view === "integrations") return await renderIntegrations();
     if (view === "audit") return await renderAudit();
+    if (view === "backups") return await renderBackups();
+    if (view === "time-machine") return await renderTimeMachine();
     if (view === "media") return await renderMedia();
     if (contentInfo[view]) return await renderContent(view);
     return await renderOverview();
@@ -397,6 +403,7 @@ async function saveSetting(key, value, description) {
     key, value, description, updated_by: currentUser.id, updated_at: new Date().toISOString()
   }, { onConflict: "key" });
   if (result.error) return toast(result.error.message, true);
+  await writeAudit("update_setting", "admin_setting", key, { changed_fields: Object.keys(value || {}) });
   toast("Settings saved.");
 }
 async function renderIntegrations() {
@@ -429,21 +436,79 @@ async function renderIntegrations() {
       updated_at: new Date().toISOString()
     }, { onConflict: "provider" });
     if (result.error) toast(result.error.message, true);
-    else toast(item.name + " recorded as not configured. Add credentials through Vercel before enabling it.");
+    else {
+      await writeAudit("update_integration", "site_integration", item.provider, { connection_state: "not_configured" });
+      toast(item.name + " recorded as not configured. Add credentials through Vercel before enabling it.");
+    }
     await renderIntegrations();
   }));
 }
 async function renderAudit() {
-  setHeading("Audit history", "Review who performed administrative actions and when.", "ADMINISTRATION");
-  const result = await supabase.from("admin_audit_log")
-    .select("id,actor_email,action,entity_type,entity_id,details,created_at")
-    .order("created_at", { ascending: false }).limit(100);
-  if (result.error) throw result.error;
-  const rows = result.data || [];
-  $("#view-content").innerHTML = '<section class="table-panel"><div class="table-toolbar"><strong>Recent activity</strong><span>Last 100 events</span></div>' +
-    (rows.length ? '<table class="data-table"><thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Entity</th><th>Details</th></tr></thead><tbody>' +
-    rows.map(row => '<tr><td>' + escapeHtml(formatDate(row.created_at)) + '</td><td>' + escapeHtml(row.actor_email) + '</td><td><strong>' + escapeHtml(row.action) + '</strong></td><td>' + escapeHtml(row.entity_type) + '<small>' + escapeHtml(row.entity_id) + '</small></td><td>' + escapeHtml(JSON.stringify(row.details || {})) + '</td></tr>').join("") +
-    '</tbody></table>' : '<div class="empty-card" style="border:0;box-shadow:none"><div class="empty-icon">◷</div><h3>No audit events yet</h3><p>Administrative changes will appear here as actions are recorded.</p></div>') + '</section>';
+  setHeading("Activity log", "Every successful sign-in, sign-out and recorded change across VisionHR portals.", "SYSTEM SECURITY");
+  const result = await storageRequest("activity?limit=500");
+  const rows = result.activities || [];
+  $("#view-content").innerHTML = '<section class="table-panel"><div class="table-toolbar"><strong>All user activity</strong><span>Latest ' + rows.length + ' events · Superadmin only</span></div>' +
+    (rows.length ? '<table class="data-table"><thead><tr><th>Date & time</th><th>User</th><th>Activity</th><th>Area / record</th><th>IP / device</th></tr></thead><tbody>' +
+    rows.map(row => {
+      const details = row.details || {};
+      const request = details.request || {};
+      const device = request.user_agent || "";
+      const place = [request.city, request.country].filter(Boolean).join(", ");
+      return '<tr><td>' + escapeHtml(new Date(row.created_at).toLocaleString()) + '</td><td><strong>' + escapeHtml(row.actor_email) + '</strong><small>' + escapeHtml(row.actor_id || "") + '</small></td><td><strong>' + escapeHtml(row.action.replace(/_/g, " ")) + '</strong><small>' + escapeHtml(details.source_app || "admin") + '</small></td><td>' + escapeHtml(row.entity_type) + '<small>' + escapeHtml(row.entity_id) + '</small></td><td>' + escapeHtml(request.ip_address || "—") + '<small>' + escapeHtml(place ? place + " · " + device : device) + '</small></td></tr>';
+    }).join("") +
+    '</tbody></table>' : '<div class="empty-card" style="border:0;box-shadow:none"><div class="empty-icon">◷</div><h3>No activity recorded yet</h3><p>Successful logins, logouts, user changes, content edits and settings changes will appear here.</p></div>') + '</section>';
+}
+async function renderBackups() {
+  setHeading("Snapshots & backups", "Create a downloadable backup and keep a copy in the VisionHR Backblaze B2 bucket.", "SYSTEM PROTECTION");
+  const result = await storageRequest("backups");
+  const rows = result.backups || [];
+  $("#view-content").innerHTML =
+    '<section class="form-panel"><h3>Website backup</h3><p>Creates a backup manifest of website content, admin settings, portal access profiles, recent activity and media metadata. Media files are copied separately inside B2 so they remain recoverable.</p><div class="form-actions"><button class="button primary" data-create-backup>Create full backup</button></div></section>' +
+    '<section class="table-panel"><div class="table-toolbar"><strong>Saved backups</strong><span>' + rows.length + ' backups · B2 storage</span></div>' +
+    (rows.length ? '<table class="data-table"><thead><tr><th>Created</th><th>Backup object</th><th>Size</th><th>Download</th></tr></thead><tbody>' +
+    rows.map(item => '<tr><td>' + escapeHtml(new Date(item.created_at).toLocaleString()) + '</td><td><strong>VisionHR full backup</strong><small>' + escapeHtml(item.key) + '</small></td><td>' + escapeHtml((item.size_bytes / 1024 / 1024).toFixed(2) + " MB") + '</td><td><a class="small-button" href="' + escapeHtml(item.download_url) + '" target="_blank" rel="noopener noreferrer">Download</a></td></tr>').join("") +
+    '</tbody></table>' : '<div class="empty-card" style="border:0;box-shadow:none"><div class="empty-icon">▣</div><h3>No backups created yet</h3><p>Create a backup to store a restore package in B2 and get a temporary download link.</p></div>') +
+    '</section><div class="inline-note"><strong>Storage:</strong> Backups are stored in the same VisionHR B2 bucket under a protected backup prefix. The download link expires after 15 minutes.</div>';
+}
+async function createBackup(button) {
+  button.disabled = true;
+  button.textContent = "Creating backup…";
+  try {
+    const result = await storageRequest("backups", "POST", { action: "create" });
+    toast("Backup saved to B2. " + result.backup.copied_media_count + " media files copied.");
+    await renderBackups();
+  } catch (error) {
+    toast(error.message, true);
+    button.disabled = false;
+    button.textContent = "Create full backup";
+  }
+}
+async function renderTimeMachine() {
+  setHeading("Time Machine", "Daily restore points for the website, admin console and client portal. The CRM entry point is included in the saved application version.", "SYSTEM PROTECTION");
+  const result = await storageRequest("time-machine");
+  const rows = result.snapshots || [];
+  $("#view-content").innerHTML =
+    '<section class="form-panel"><h3>Automatic daily restore points</h3><p>Each daily snapshot stores website content, media references, admin settings, integration settings and the application version in B2. Media binaries remain in the media bucket; account passwords and authentication sessions are never included.</p><div class="setting-row"><div><strong>Schedule</strong><p>Every day at 2:00 AM Philippines time</p></div>' + badge("daily") + '</div></section>' +
+    '<section class="table-panel"><div class="table-toolbar"><strong>Available restore points</strong><span>' + rows.length + ' snapshots</span></div>' +
+    (rows.length ? '<table class="data-table"><thead><tr><th>Snapshot date</th><th>Stored object</th><th>Size</th><th>Restore</th></tr></thead><tbody>' +
+    rows.map(item => '<tr><td>' + escapeHtml(new Date(item.created_at).toLocaleString()) + '</td><td><strong>Daily Time Machine</strong><small>' + escapeHtml(item.key) + '</small></td><td>' + escapeHtml((item.size_bytes / 1024).toFixed(1) + " KB") + '</td><td><button class="small-button" data-restore-snapshot="' + escapeHtml(item.key) + '">Restore</button></td></tr>').join("") +
+    '</tbody></table>' : '<div class="empty-card" style="border:0;box-shadow:none"><div class="empty-icon">↶</div><h3>No restore points yet</h3><p>The first restore point will appear after the scheduled daily snapshot runs.</p></div>') +
+    '</section><div class="inline-note"><strong>Restore behavior:</strong> A safety snapshot is created first. Restore replaces website content and media metadata and reapplies saved admin settings and integrations. It does not roll back user passwords, account access, activity history or deployed application code.</div>';
+}
+async function restoreTimeMachine(key) {
+  const confirmation = window.prompt("This will replace the current website content and media metadata with the selected restore point. A safety snapshot will be created first. Type RESTORE to continue.");
+  if (confirmation !== "RESTORE") return;
+  try {
+    const result = await storageRequest("time-machine", "POST", {
+      action: "restore",
+      snapshot_key: key,
+      confirmation
+    });
+    toast("Restore completed. Safety snapshot: " + result.safety_snapshot.id);
+    await renderTimeMachine();
+  } catch (error) {
+    toast(error.message, true);
+  }
 }
 async function renderContent(view) {
   const info = contentInfo[view];
@@ -545,13 +610,21 @@ async function saveContent(event) {
 function viewForType(type) {
   return type === "page" ? "pages" : type === "blog" ? "blogs" : type === "vlog" ? "vlogs" : "social";
 }
+async function logActivity(action, entityType, entityId, details, sourceApp = "admin") {
+  try {
+    await storageRequest("activity", "POST", {
+      action,
+      entity_type: entityType,
+      entity_id: String(entityId || ""),
+      details: details || {},
+      source_app: sourceApp
+    });
+  } catch (error) {
+    console.warn("Activity record not saved:", error.message);
+  }
+}
 async function writeAudit(action, entityType, entityId, details) {
-  const result = await supabase.from("admin_audit_log").insert({
-    actor_id: currentUser.id,
-    actor_email: currentUser.email || currentProfile.email,
-    action, entity_type: entityType, entity_id: String(entityId || ""), details: details || {}
-  });
-  if (result.error) console.warn("Audit record not saved:", result.error.message);
+  await logActivity(action, entityType, entityId, details, "admin");
 }
 async function renderMedia() {
   setHeading("Media library", "Upload and organize images, documents and videos in the VisionHR Backblaze B2 bucket.", "MEDIA LIBRARY");
