@@ -267,7 +267,7 @@ AS $
       AND c.portal_enabled IS TRUE
       AND c.status <> 'offboarded'
   );
-$;
+$$;
 
 REVOKE ALL ON FUNCTION private.has_crm_access() FROM PUBLIC;
 REVOKE ALL ON FUNCTION private.can_access_client(uuid) FROM PUBLIC;
