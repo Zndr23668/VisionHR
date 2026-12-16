@@ -327,15 +327,19 @@ async function renderOverview() {
     '<div class="inline-note"><strong>Storage note:</strong> User accounts, sign-in, roles and permissions remain in Supabase. Website content records and uploaded media files are stored in Backblaze B2. Publishing to the public website and social networks remains a separate integration.</div>';
 }
 async function renderUsers() {
-  setHeading("Users & access", "Create and manage accounts, roles, access status and manual password resets.", "ADMINISTRATION");
+  setHeading("Users & access", "Create accounts, assign portal access, manage roles and reset passwords.", "ADMINISTRATION");
   const response = await apiRequest("GET");
   const users = response.users || [];
   const userRows = users.map(user => {
     const protectedAccount = user.role === "superadmin";
     const actionButtons = protectedAccount ? '<span class="muted">Protected</span>' :
       '<div class="table-actions"><button class="small-button" data-user-action="edit" data-id="' + escapeHtml(user.id) + '">Edit</button><button class="small-button" data-user-action="reset" data-id="' + escapeHtml(user.id) + '">Set password</button></div>';
+    const crmAccessCell = protectedAccount
+      ? '<span class="pill active">Always on</span>'
+      : '<label class="crm-access-toggle"><input type="checkbox" data-user-crm-access data-id="' + escapeHtml(user.id) + '"' + (user.crm_access ? ' checked' : '') + '><span class="crm-toggle-track"></span><small>' + (user.crm_access ? 'Enabled' : 'Not assigned') + '</small></label>';
     return '<tr><td><strong>' + escapeHtml(user.full_name || "Unnamed user") + '</strong><small>' + escapeHtml(user.email) + '</small></td>' +
       '<td>' + escapeHtml(roleLabels[user.role] || user.role) + '</td><td>' + badge(user.status) + '</td>' +
+      '<td>' + crmAccessCell + '</td>' +
       '<td>' + (user.must_change_password ? badge("password change required") : '<span class="muted">—</span>') + '</td>' +
       '<td>' + escapeHtml(formatDate(user.created_at)) + '</td><td>' + actionButtons + '</td></tr>';
   }).join("");
@@ -346,23 +350,13 @@ async function renderUsers() {
     '<div class="form-field"><label for="new-user-email">Email address</label><input id="new-user-email" name="email" type="email" required></div>' +
     '<div class="form-field"><label for="new-user-role">Role</label><select id="new-user-role" name="role"><option value="maintainer">Maintainer</option><option value="admin">Administrator</option><option value="editor">Editor</option><option value="author">Author</option><option value="client">Client</option></select></div>' +
     '<div class="form-field"><label for="new-user-password">Temporary password</label><input id="new-user-password" name="password" type="password" minlength="12" autocomplete="new-password" required><small class="muted">At least 12 characters. The user must change it on first sign-in.</small></div>' +
+    '<div class="form-field full"><label class="crm-access-option"><input name="crmAccess" type="checkbox"><span><strong>Grant CRM portal access</strong><small>Allow this account to sign in to the VisionHR CRM portal. You can change this later.</small></span></label></div>' +
     '</div><div class="form-actions"><button class="button primary" type="submit">Create account</button></div></form></section>' +
-    '<section class="table-panel"><div class="table-toolbar"><strong>Registered accounts</strong><span>' + users.length + ' accounts</span></div>' +
-    (users.length ? '<table class="data-table"><thead><tr><th>User</th><th>Role</th><th>Status</th><th>Password</th><th>Created</th><th>Actions</th></tr></thead><tbody>' + userRows + '</tbody></table>' :
+    '<section class="table-panel"><div class="table-toolbar"><strong>Registered accounts</strong><span>' + users.length + ' accounts · Superadmin CRM access is permanent</span></div>' +
+    (users.length ? '<div class="table-scroll"><table class="data-table"><thead><tr><th>User</th><th>Role</th><th>Status</th><th>CRM portal</th><th>Password</th><th>Created</th><th>Actions</th></tr></thead><tbody>' + userRows + '</tbody></table></div>' :
     '<div class="empty-card" style="border:0;box-shadow:none"><div class="empty-icon">♙</div><h3>No user accounts yet</h3><p>There are no additional accounts in this workspace.</p></div>') +
     '</section>';
   $("#create-user-form").addEventListener("submit", createUser);
-}
-async function createUser(event) {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const values = Object.fromEntries(new FormData(form).entries());
-  try {
-    await apiRequest("POST", values);
-    form.reset();
-    toast("Account created. Provide the temporary password securely.");
-    await renderUsers();
-  } catch (error) { toast(error.message, true); }
 }
 async function renderSettings() {
   setHeading("Website settings", "Control core website identity and selected site behavior.", "ADMINISTRATION");
@@ -727,7 +721,7 @@ async function handleUserAction(action, id) {
     if (!status) return;
     const fullName = window.prompt("Full name", target.full_name || "");
     if (fullName === null) return;
-    await apiRequest("PATCH", { action: "update", id, role, status, fullName });
+    await apiRequest("PATCH", { action: "update", id, role, status, fullName, crmAccess: target.crm_access === true });
     toast("User access updated.");
     await renderUsers();
   } else if (action === "reset") {
@@ -738,6 +732,25 @@ async function handleUserAction(action, id) {
     await renderUsers();
   }
 }
+
+document.addEventListener("change", async event => {
+  const toggle = event.target.closest("[data-user-crm-access]");
+  if (!toggle) return;
+  const id = toggle.dataset.id;
+  const enabled = toggle.checked;
+  toggle.disabled = true;
+  try {
+    await apiRequest("PATCH", { action: "update", id, crmAccess: enabled });
+    await logActivity(enabled ? "grant_crm_access" : "revoke_crm_access", "admin_user", id, { crm_access: enabled }, "admin");
+    toast(enabled ? "CRM access granted." : "CRM access revoked.");
+    await renderUsers();
+  } catch (error) {
+    toggle.checked = !enabled;
+    toggle.disabled = false;
+    toast(error.message, true);
+  }
+});
+
 document.addEventListener("click", async event => {
   const nav = event.target.closest("[data-view]");
   if (nav) {
