@@ -27,6 +27,18 @@
     },
     "api/config.js": {
       "maxDuration": 10
+    },
+    "api/activity.js": {
+      "maxDuration": 15
+    },
+    "api/backups.js": {
+      "maxDuration": 60
+    },
+    "api/time-machine.js": {
+      "maxDuration": 60
+    },
+    "api/cron/time-machine.js": {
+      "maxDuration": 60
     }
   },
   "crons": [
