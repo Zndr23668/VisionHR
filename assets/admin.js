@@ -202,6 +202,25 @@ async function apiRequest(method, body) {
   if (!response.ok || !data.ok) throw new Error(data.error || "The admin action failed.");
   return data;
 }
+
+async function storageRequest(endpoint, method = "GET", body) {
+  const session = (await supabase.auth.getSession()).data.session;
+  if (!session?.access_token) throw new Error("Please sign in again.");
+  const response = await fetch("/api/" + endpoint, {
+    method,
+    headers: {
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      Authorization: "Bearer " + session.access_token
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    cache: "no-store"
+  });
+  let data;
+  try { data = await response.json(); }
+  catch { throw new Error("The storage service returned an unreadable response."); }
+  if (!response.ok || !data.ok) throw new Error(data.error || "The storage action failed.");
+  return data;
+}
 async function signOut() {
   await supabase.auth.signOut();
   currentUser = null; currentProfile = null; currentSession = null;
@@ -267,14 +286,17 @@ async function exactCount(table) {
 }
 async function renderOverview() {
   setHeading("Overview", "A clear view of the website administration and publishing workspace.", "ADMINISTRATION");
-  const counts = await Promise.all([
-    exactCount("admin_users"), exactCount("cms_content"), exactCount("media_assets")
+  const [accountCount, contentSummary, mediaSummary] = await Promise.all([
+    exactCount("admin_users"),
+    storageRequest("content?summary=1"),
+    storageRequest("media?summary=1")
   ]);
+  const counts = [accountCount, contentSummary.count ?? 0, mediaSummary.count ?? 0];
   const canManage = ["superadmin", "admin"].includes(currentProfile.role);
   const stats = [
     ["Staff and client accounts", counts[0], "Provisioned portal users"],
     ["Content records", counts[1], "Pages, blogs, vlogs and social"],
-    ["Media assets", counts[2], "Files in the private library"],
+    ["Media assets", counts[2], "Files stored in Backblaze B2"],
     ["Access level", roleLabels[currentProfile.role] || currentProfile.role, "Current administrator role"]
   ];
   $("#view-content").innerHTML =
@@ -296,7 +318,7 @@ async function renderOverview() {
       '<div class="setting-row"><div><strong>Password reset</strong><p>Temporary passwords are issued by an administrator.</p></div>' + badge("manual") + '</div>' +
       '<div class="setting-row"><div><strong>Content publishing</strong><p>Saved records are drafts until publishing is integrated.</p></div>' + badge("draft first") + '</div>' +
       '</section></div>' +
-    '<div class="inline-note"><strong>Publishing note:</strong> Content records saved here are stored in the VisionHR database. Direct publishing to the public website or social networks requires separate publishing connections and is not switched on by this console yet.</div>';
+    '<div class="inline-note"><strong>Storage note:</strong> User accounts, sign-in, roles and permissions remain in Supabase. Website content records and uploaded media files are stored in Backblaze B2. Publishing to the public website and social networks remains a separate integration.</div>';
 }
 async function renderUsers() {
   setHeading("Users & access", "Create and manage accounts, roles, access status and manual password resets.", "ADMINISTRATION");
@@ -428,10 +450,8 @@ async function renderContent(view) {
   activeContentType = info.type;
   editingContentId = null;
   setHeading(info.label, info.description, info.kicker);
-  const response = await supabase.from("cms_content").select("*")
-    .eq("content_type", info.type).order("updated_at", { ascending: false });
-  if (response.error) throw response.error;
-  const rows = response.data || [];
+  const response = await storageRequest("content?type=" + encodeURIComponent(info.type));
+  const rows = response.content || [];
   $("#heading-actions").innerHTML = '<button class="button primary" id="new-content-button">＋ New ' + escapeHtml(info.type === "social_post" ? "post" : info.type) + '</button>';
   $("#view-content").innerHTML =
     '<section class="table-panel"><div class="table-toolbar"><strong>' + escapeHtml(info.label) + '</strong><div class="filter-row"><span>' + rows.length + ' records</span></div></div>' +
@@ -448,9 +468,13 @@ async function renderContent(view) {
   }));
   $$("[data-content-delete]").forEach(button => button.addEventListener("click", async () => {
     if (!window.confirm("Delete this content record? This cannot be undone.")) return;
-    const deleted = await supabase.from("cms_content").delete().eq("id", button.dataset.contentDelete);
-    if (deleted.error) toast(deleted.error.message, true);
-    else {
+    try {
+      await storageRequest("content?id=" + encodeURIComponent(button.dataset.contentDelete), "DELETE");
+    } catch (error) {
+      toast(error.message, true);
+      return;
+    }
+    {
       await writeAudit("delete_content", "cms_content", button.dataset.contentDelete, { content_type: info.type });
       toast("Content record deleted.");
       await renderContent(view);
@@ -503,10 +527,15 @@ async function saveContent(event) {
     updated_at: now
   };
   if (!payload.title || !payload.slug) return toast("A title is required.", true);
-  const result = editingContentId
-    ? await supabase.from("cms_content").update(payload).eq("id", editingContentId)
-    : await supabase.from("cms_content").insert({ ...payload, created_by: currentUser.id });
-  if (result.error) return toast(result.error.message, true);
+  try {
+    if (editingContentId) {
+      await storageRequest("content?id=" + encodeURIComponent(editingContentId), "PATCH", payload);
+    } else {
+      await storageRequest("content", "POST", payload);
+    }
+  } catch (error) {
+    return toast(error.message, true);
+  }
   await writeAudit(editingContentId ? "update_content" : "create_content", "cms_content", editingContentId || payload.slug, {
     content_type: activeContentType, status
   });
@@ -525,18 +554,17 @@ async function writeAudit(action, entityType, entityId, details) {
   if (result.error) console.warn("Audit record not saved:", result.error.message);
 }
 async function renderMedia() {
-  setHeading("Media library", "Upload and organize private image, document and video assets for VisionHR content.", "MEDIA LIBRARY");
-  const result = await supabase.from("media_assets").select("*").order("created_at", { ascending: false });
-  if (result.error) throw result.error;
-  const assets = result.data || [];
+  setHeading("Media library", "Upload and organize images, documents and videos in the VisionHR Backblaze B2 bucket.", "MEDIA LIBRARY");
+  const result = await storageRequest("media");
+  const assets = result.assets || [];
   $("#view-content").innerHTML =
-    '<section class="form-panel"><h3>Upload a media asset</h3><p>Files are stored in the private VisionHR media bucket. Only authorized staff can access the library.</p>' +
+    '<section class="form-panel"><h3>Upload a media asset</h3><p>Files are stored in Backblaze B2. Supabase continues to control which staff can access this library.</p>' +
     '<form id="media-form" class="form-grid"><div class="form-field"><label for="media-file">Choose a file</label><input id="media-file" name="file" type="file" required></div>' +
     '<div class="form-field"><label for="media-alt">Alternative text / description</label><input id="media-alt" name="alt_text"></div>' +
     '<div class="form-field full"><div class="form-actions"><button class="button primary" type="submit">Upload to library</button></div></div></form></section>' +
     '<section class="table-panel"><div class="table-toolbar"><strong>Stored media</strong><span>' + assets.length + ' files</span></div>' +
-    (assets.length ? '<table class="data-table"><thead><tr><th>File</th><th>Type</th><th>Size</th><th>Uploaded</th></tr></thead><tbody>' +
-      assets.map(asset => '<tr><td><strong>' + escapeHtml(asset.filename) + '</strong><small>' + escapeHtml(asset.object_path) + '</small></td><td>' + escapeHtml(asset.mime_type || "—") + '</td><td>' + escapeHtml(asset.size_bytes ? Math.round(asset.size_bytes / 1024) + " KB" : "—") + '</td><td>' + escapeHtml(formatDate(asset.created_at)) + '</td></tr>').join("") +
+    (assets.length ? '<table class="data-table"><thead><tr><th>File</th><th>Type</th><th>Size</th><th>Uploaded</th><th>Preview</th></tr></thead><tbody>' +
+      assets.map(asset => '<tr><td><strong>' + escapeHtml(asset.filename) + '</strong><small>' + escapeHtml(asset.object_path) + '</small></td><td>' + escapeHtml(asset.mime_type || "—") + '</td><td>' + escapeHtml(asset.size_bytes ? Math.round(asset.size_bytes / 1024) + " KB" : "—") + '</td><td>' + escapeHtml(formatDate(asset.created_at)) + '</td><td><a class="small-button" href="' + escapeHtml(asset.preview_url) + '" target="_blank" rel="noopener noreferrer">Open</a></td></tr>').join("") +
       '</tbody></table>' :
       '<div class="empty-card" style="border:0;box-shadow:none"><div class="empty-icon">▣</div><h3>Your media library is empty</h3><p>Uploaded files will be listed here. No sample assets have been added.</p></div>') +
     '</section>';
@@ -546,25 +574,45 @@ async function uploadMedia(event) {
   event.preventDefault();
   const file = $("#media-file").files[0];
   if (!file) return;
-  const path = currentUser.id + "/" + Date.now() + "-" + file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-  const uploaded = await supabase.storage.from("visionhr-content").upload(path, file, {
-    contentType: file.type || "application/octet-stream",
-    upsert: false
-  });
-  if (uploaded.error) return toast(uploaded.error.message, true);
-  const metadata = await supabase.from("media_assets").insert({
-    bucket_id: "visionhr-content",
-    object_path: path,
-    filename: file.name,
-    mime_type: file.type || "",
-    size_bytes: file.size,
-    alt_text: $("#media-alt").value.trim(),
-    uploaded_by: currentUser.id
-  });
-  if (metadata.error) return toast(metadata.error.message, true);
-  await writeAudit("upload_media", "media_asset", path, { filename: file.name, size: file.size });
-  toast("Media asset uploaded.");
-  await renderMedia();
+  const button = event.submitter;
+  if (button) button.disabled = true;
+  const mimeType = file.type || "application/octet-stream";
+  try {
+    const prepared = await storageRequest("media", "POST", {
+      action: "prepare_upload",
+      filename: file.name,
+      mime_type: mimeType,
+      size_bytes: file.size
+    });
+    const uploaded = await fetch(prepared.upload_url, {
+      method: "PUT",
+      headers: prepared.upload_headers,
+      body: file
+    });
+    if (!uploaded.ok) {
+      throw new Error("Backblaze rejected the upload. Check the bucket CORS rule and try again.");
+    }
+    const completed = await storageRequest("media", "POST", {
+      action: "complete_upload",
+      id: prepared.id,
+      key: prepared.key,
+      filename: file.name,
+      mime_type: mimeType,
+      size_bytes: file.size,
+      alt_text: $("#media-alt").value.trim()
+    });
+    await writeAudit("upload_media", "media_asset", completed.asset.id, {
+      filename: file.name,
+      size: file.size,
+      storage: "backblaze_b2"
+    });
+    toast("Media asset uploaded to Backblaze B2.");
+    await renderMedia();
+  } catch (error) {
+    toast(error.message || "The media upload failed.", true);
+  } finally {
+    if (button) button.disabled = false;
+  }
 }
 async function handleUserAction(action, id) {
   const userApi = await apiRequest("GET");
