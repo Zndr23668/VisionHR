@@ -117,6 +117,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.cms_content TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.media_assets TO authenticated;
 GRANT SELECT, INSERT ON public.admin_audit_log TO authenticated;
 GRANT USAGE, SELECT ON SEQUENCE public.admin_audit_log_id_seq TO authenticated;
+GRANT ALL PRIVILEGES ON TABLE public.admin_users, public.admin_settings, public.site_integrations, public.cms_content, public.media_assets, public.admin_audit_log TO service_role;
+GRANT USAGE, SELECT, UPDATE ON SEQUENCE public.admin_audit_log_id_seq TO service_role;
 
 DROP POLICY IF EXISTS admin_users_read_self_or_admin ON public.admin_users;
 CREATE POLICY admin_users_read_self_or_admin ON public.admin_users
