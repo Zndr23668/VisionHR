@@ -466,7 +466,7 @@ async function renderBackups() {
     '<section class="form-panel"><h3>Website backup</h3><p>Creates a backup manifest of website content, admin settings, portal access profiles, recent activity and media metadata. Media files are copied separately inside B2 so they remain recoverable.</p><div class="form-actions"><button class="button primary" data-create-backup>Create full backup</button></div></section>' +
     '<section class="table-panel"><div class="table-toolbar"><strong>Saved backups</strong><span>' + rows.length + ' backups · B2 storage</span></div>' +
     (rows.length ? '<table class="data-table"><thead><tr><th>Created</th><th>Backup object</th><th>Size</th><th>Download</th></tr></thead><tbody>' +
-    rows.map(item => '<tr><td>' + escapeHtml(new Date(item.created_at).toLocaleString()) + '</td><td><strong>VisionHR full backup</strong><small>' + escapeHtml(item.key) + '</small></td><td>' + escapeHtml((item.size_bytes / 1024 / 1024).toFixed(2) + " MB") + '</td><td><a class="small-button" href="' + escapeHtml(item.download_url) + '" target="_blank" rel="noopener noreferrer">Download</a></td></tr>').join("") +
+    rows.map(item => '<tr><td>' + escapeHtml(new Date(item.created_at).toLocaleString()) + '</td><td><strong>VisionHR full backup</strong><small>' + escapeHtml(item.key) + '</small></td><td>' + escapeHtml((item.size_bytes / 1024 / 1024).toFixed(2) + " MB") + '</td><td><a class="small-button" href="' + escapeHtml(item.download_url) + '" target="_blank" rel="noopener noreferrer">Download manifest</a></td></tr>').join("") +
     '</tbody></table>' : '<div class="empty-card" style="border:0;box-shadow:none"><div class="empty-icon">▣</div><h3>No backups created yet</h3><p>Create a backup to store a restore package in B2 and get a temporary download link.</p></div>') +
     '</section><div class="inline-note"><strong>Storage:</strong> Backups are stored in the same VisionHR B2 bucket under a protected backup prefix. The download link expires after 15 minutes.</div>';
 }
@@ -494,8 +494,13 @@ async function renderTimeMachine() {
   $("#view-content").innerHTML =
     '<section class="form-panel"><h3>Automatic daily restore points</h3><p>Each daily snapshot stores website content, media references, admin settings, integration settings and the application version in B2. Media binaries remain in the media bucket; account passwords and authentication sessions are never included.</p><div class="setting-row"><div><strong>Schedule</strong><p>Every day at 2:00 AM Philippines time</p></div>' + badge("daily") + '</div></section>' +
     '<section class="table-panel"><div class="table-toolbar"><strong>Available restore points</strong><span>' + rows.length + ' snapshots</span></div>' +
-    (rows.length ? '<table class="data-table"><thead><tr><th>Snapshot date</th><th>Stored object</th><th>Size</th><th>Restore</th></tr></thead><tbody>' +
-    rows.map(item => '<tr><td>' + escapeHtml(new Date(item.created_at).toLocaleString()) + '</td><td><strong>Daily Time Machine</strong><small>' + escapeHtml(item.key) + '</small></td><td>' + escapeHtml((item.size_bytes / 1024).toFixed(1) + " KB") + '</td><td><button class="small-button" data-restore-snapshot="' + escapeHtml(item.key) + '">Restore</button></td></tr>').join("") +
+    (rows.length ? '<table class="data-table"><thead><tr><th>Snapshot date</th><th>Saved application version</th><th>Size</th><th>Restore</th></tr></thead><tbody>' +
+    rows.map(item => {
+      const app = item.application || {};
+      const commit = app.git_commit ? app.git_commit.slice(0, 10) : "Version not recorded";
+      const deployment = app.deployment_url ? '<a href="' + escapeHtml(app.deployment_url) + '" target="_blank" rel="noopener noreferrer">Open saved deployment</a>' : "";
+      return '<tr><td>' + escapeHtml(new Date(item.created_at).toLocaleString()) + '</td><td><strong>' + escapeHtml(commit) + '</strong><small>' + deployment + '</small></td><td>' + escapeHtml((item.size_bytes / 1024).toFixed(1) + " KB") + '</td><td><button class="small-button" data-restore-snapshot="' + escapeHtml(item.key) + '">Restore data</button></td></tr>';
+    }).join("") +
     '</tbody></table>' : '<div class="empty-card" style="border:0;box-shadow:none"><div class="empty-icon">↶</div><h3>No restore points yet</h3><p>The first restore point will appear after the scheduled daily snapshot runs.</p></div>') +
     '</section><div class="inline-note"><strong>Restore behavior:</strong> A safety snapshot is created first. Restore replaces website content and media metadata and reapplies saved admin settings and integrations. It does not roll back user passwords, account access, activity history or deployed application code.</div>';
 }
