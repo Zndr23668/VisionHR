@@ -154,7 +154,7 @@ async function clientModal(row=null){
   e.preventDefault();const b=e.submitter;if(b)b.disabled=true;
   try{
    const v=Object.fromEntries(new FormData(e.currentTarget).entries()),now=new Date().toISOString();
-   const payload={...v,display_name:v.display_name||v.legal_name,contract_start:v.contract_start||null,contract_end:v.contract_end||null,assigned_manager:v.assigned_manager||null,updated_by:currentUser.id,updated_at:now};
+   const payload={...v,display_name:v.display_name||v.legal_name,contract_start:v.contract_start||null,contract_end:v.contract_end||null,assigned_manager:v.assigned_manager||null,portal_enabled:!!row?.portal_enabled&&v.status!=="offboarded",updated_by:currentUser.id,updated_at:now};
    if(!row){payload.created_by=currentUser.id;}
    const result=row?await supabase.from(table.clients).update(payload).eq("id",row.id).select().single():await supabase.from(table.clients).insert(payload).select().single();
    if(result.error)throw result.error;
