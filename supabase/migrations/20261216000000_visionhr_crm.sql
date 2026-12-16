@@ -253,14 +253,21 @@ $$;
 
 CREATE OR REPLACE FUNCTION private.can_access_client(p_client_id uuid)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
-AS $$
+AS $
   SELECT private.has_crm_access() OR EXISTS (
-    SELECT 1 FROM public.hr_client_portal_users p
+    SELECT 1
+    FROM public.hr_client_portal_users p
     JOIN public.admin_users u ON u.id = p.user_id
-    WHERE p.client_id = p_client_id AND p.user_id = (SELECT auth.uid())
-      AND p.status = 'active' AND u.role = 'client' AND u.status = 'active'
+    JOIN public.hr_clients c ON c.id = p.client_id
+    WHERE p.client_id = p_client_id
+      AND p.user_id = (SELECT auth.uid())
+      AND p.status = 'active'
+      AND u.role = 'client'
+      AND u.status = 'active'
+      AND c.portal_enabled IS TRUE
+      AND c.status <> 'offboarded'
   );
-$$;
+$;
 
 REVOKE ALL ON FUNCTION private.has_crm_access() FROM PUBLIC;
 REVOKE ALL ON FUNCTION private.can_access_client(uuid) FROM PUBLIC;
