@@ -456,7 +456,7 @@ USING (bucket_id = 'visionhr-client-files' AND private.has_crm_access());
 -- Update document state from the immutable approval/signature record.
 CREATE OR REPLACE FUNCTION private.apply_hr_document_signature()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
-AS $
+AS $$
 BEGIN
   UPDATE public.hr_client_documents
   SET status = CASE NEW.action
@@ -469,7 +469,7 @@ BEGIN
   WHERE id = NEW.document_id AND client_id = NEW.client_id;
   RETURN NEW;
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION private.apply_hr_document_signature() FROM PUBLIC;
 DROP TRIGGER IF EXISTS hr_document_signature_update_state ON public.hr_document_signatures;
 CREATE TRIGGER hr_document_signature_update_state
@@ -479,7 +479,7 @@ FOR EACH ROW EXECUTE FUNCTION private.apply_hr_document_signature();
 -- Keep the ticket inbox ordered when either side sends a new message.
 CREATE OR REPLACE FUNCTION private.bump_hr_ticket_on_message()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
-AS $
+AS $$
 BEGIN
   UPDATE public.hr_support_tickets
   SET last_message_at = NEW.created_at,
@@ -491,7 +491,7 @@ BEGIN
   WHERE id = NEW.ticket_id;
   RETURN NEW;
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION private.bump_hr_ticket_on_message() FROM PUBLIC;
 DROP TRIGGER IF EXISTS hr_support_message_bump_ticket ON public.hr_support_messages;
 CREATE TRIGGER hr_support_message_bump_ticket
