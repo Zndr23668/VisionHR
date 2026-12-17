@@ -239,5 +239,5 @@ a{color:inherit;text-decoration:none}
 .vh-skeleton-line{height:10px;border-radius:20px;background:linear-gradient(90deg,#f0edf4 20%,#faf9fc 45%,#f0edf4 70%);background-size:220% 100%;animation:vh-skeleton-shimmer 1.25s linear infinite;margin:9px 0}
 .vh-skeleton-line.short{width:38%}.vh-skeleton-line.medium{width:66%}.vh-skeleton-line.long{width:92%}.vh-skeleton-line.title{height:17px;width:48%;margin-bottom:18px}
 @keyframes vh-skeleton-shimmer{to{background-position:-220% 0}}
-@media(max-width:760px){.vh-skeleton-grid{grid-template-columns:repeat(2,minmax(0,1fr)}}
+@media(max-width:760px){.vh-skeleton-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.vh-skeleton-line{animation:none}}
