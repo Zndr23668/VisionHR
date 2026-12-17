@@ -113,6 +113,84 @@ async function getOrCreatePreviewUser() {
   return saved[0];
 }
 
+
+async function seedDemoWorkspace(preview, client) {
+  if (!client.is_demo) return;
+
+  const existingRequests = await privilegedFetch(
+    "/rest/v1/hr_client_requests?select=id&client_id=eq." + encodeURIComponent(client.id) + "&limit=1"
+  );
+  if (!Array.isArray(existingRequests) || existingRequests.length === 0) {
+    const created = await privilegedFetch("/rest/v1/hr_client_requests", "POST", [
+      {
+        client_id: client.id,
+        request_type: "new_hire",
+        subject: "DEMO · New hire onboarding for Jordan Lee",
+        description: "Example client request: please coordinate the onboarding checklist, required forms, orientation and first-day details for a new team member.",
+        priority: "normal",
+        status: "in_progress",
+        employee_name: "Jordan Lee",
+        employee_email: "jordan.lee@example.com",
+        payload: { department: "Operations", job_title: "Operations Associate", work_location: "New York" },
+        submitted_by: preview.id,
+        assigned_to: null
+      },
+      {
+        client_id: client.id,
+        request_type: "payroll",
+        subject: "DEMO · Review payroll input changes",
+        description: "Example client request: confirm the next payroll inputs and review the timekeeping changes before the cutoff date.",
+        priority: "high",
+        status: "received",
+        employee_name: "Jamie Rivera",
+        employee_email: "jamie.rivera@example.com",
+        payload: { department: "People", requested_action: "Review next payroll input file" },
+        submitted_by: preview.id,
+        assigned_to: null
+      }
+    ], { Prefer: "return=representation" });
+
+    const requestRows = Array.isArray(created) ? created : [];
+    if (requestRows.length) {
+      await privilegedFetch("/rest/v1/hr_client_request_messages", "POST",
+        requestRows.map(row => ({
+          request_id: row.id,
+          sender_id: preview.id,
+          sender_name: "Demo Client Contact",
+          body: row.description
+        })),
+        { Prefer: "return=minimal" }
+      );
+    }
+  }
+
+  const existingTickets = await privilegedFetch(
+    "/rest/v1/hr_support_tickets?select=id&client_id=eq." + encodeURIComponent(client.id) + "&limit=1"
+  );
+  if (!Array.isArray(existingTickets) || existingTickets.length === 0) {
+    const ticket = await privilegedFetch("/rest/v1/hr_support_tickets", "POST", {
+      client_id: client.id,
+      subject: "DEMO · Question about payroll cutoff",
+      category: "payroll_benefits",
+      priority: "normal",
+      status: "open",
+      created_by: preview.id,
+      assigned_to: null
+    }, { Prefer: "return=representation" });
+    const ticketRow = Array.isArray(ticket) ? ticket[0] : null;
+    if (ticketRow?.id) {
+      await privilegedFetch("/rest/v1/hr_support_messages", "POST", {
+        ticket_id: ticketRow.id,
+        sender_id: preview.id,
+        sender_name: "Demo Client Contact",
+        body: "This is a sample support conversation. Please confirm the payroll input deadline for the next cycle.",
+        attachment_path: "",
+        is_internal: false
+      }, { Prefer: "return=minimal" });
+    }
+  }
+}
+
 async function audit(actor, action, clientId, details = {}) {
   try {
     await privilegedFetch("/rest/v1/admin_audit_log", "POST", {
@@ -184,6 +262,8 @@ export default {
         updated_by: actor.user.id,
         updated_at: new Date().toISOString()
       }, { Prefer: "return=minimal" });
+
+      await seedDemoWorkspace(preview, client);
 
       const link = await privilegedFetch("/auth/v1/admin/generate_link", "POST", {
         type: "magiclink",
