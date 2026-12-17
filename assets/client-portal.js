@@ -83,13 +83,13 @@ async function startClientPreview(e){
  finally{if(button)button.disabled=false;}
 }
 async function enter(){
+ if(profile.must_change_password){show("client-password-view");return;}
  if(profile.role==="superadmin"&&!profile.is_preview){
   $("#client-user-email").textContent="Superadmin · client preview";
   $("#header-public-links").hidden=true;$("#header-user-actions").hidden=false;
   $("#client-preview-banner").hidden=true;renderPreviewSelector();show("client-preview-view");return;
  }
  updateHeader();show("client-workspace");
- if(profile.must_change_password){show("client-password-view");return;}
  await render("overview");
 }
 async function login(e){
