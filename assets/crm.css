@@ -29,3 +29,14 @@
 .internal-request-notes small{font-size:9px;color:var(--muted)}
 .client-request-row td{vertical-align:middle}
 @media(max-width:760px){.request-payload-grid{grid-template-columns:1fr}.request-attachment{align-items:flex-start;flex-direction:column}}
+
+/* Fast, stable staff workspace loading skeletons */
+.vh-skeleton{display:grid;gap:14px;min-height:180px}
+.vh-skeleton-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.vh-skeleton-card,.vh-skeleton-panel{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:18px;overflow:hidden}
+.vh-skeleton-card{height:118px}.vh-skeleton-panel{min-height:190px}
+.vh-skeleton-line{height:10px;border-radius:20px;background:linear-gradient(90deg,#f0edf4 20%,#faf9fc 45%,#f0edf4 70%);background-size:220% 100%;animation:vh-skeleton-shimmer 1.25s linear infinite;margin:9px 0}
+.vh-skeleton-line.short{width:38%}.vh-skeleton-line.medium{width:66%}.vh-skeleton-line.long{width:92%}.vh-skeleton-line.title{height:17px;width:48%;margin-bottom:18px}
+@keyframes vh-skeleton-shimmer{to{background-position:-220% 0}}
+@media(max-width:760px){.vh-skeleton-grid{grid-template-columns:repeat(2,minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.vh-skeleton-line{animation:none}}
