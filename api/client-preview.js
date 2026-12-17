@@ -64,7 +64,7 @@ async function identifySuperadmin(request) {
 
 async function getOrCreatePreviewUser() {
   const existing = await privilegedFetch(
-    "/rest/v1/admin_users?select=id,email,full_name,role,status,is_preview&id_preview=eq.true&limit=2".replace("id_preview=eq.true", "is_preview=eq.true")
+    "/rest/v1/admin_users?select=id,email,full_name,role,status,is_preview&is_preview=eq.true&limit=2"
   );
   if (Array.isArray(existing) && existing.length > 0) {
     if (existing.length > 1) throw new Error("More than one preview account exists. Ask an administrator to review the client preview setup.");
