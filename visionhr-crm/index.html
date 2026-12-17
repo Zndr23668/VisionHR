@@ -74,17 +74,29 @@
       <div class="sidebar-divider"></div>
       <p class="nav-group-title">CLIENT OPERATIONS</p>
       <nav class="side-nav" aria-label="Client management">
-        <button class="nav-item active" type="button" data-view="dashboard"><span class="nav-icon">⌂</span> Overview</button>
-        <button class="nav-item" type="button" data-view="clients"><span class="nav-icon">♙</span> Client database</button>
-        <button class="nav-item" type="button" data-view="lifecycle"><span class="nav-icon">◷</span> Onboarding & offboarding</button>
-        <button class="nav-item" type="button" data-view="documents"><span class="nav-icon">▤</span> Documents & approvals</button>
-        <button class="nav-item" type="button" data-view="uploads"><span class="nav-icon">⇧</span> Incoming client files</button>
-        <button class="nav-item" type="button" data-view="requests"><span class="nav-icon">↗</span> Client HR requests</button>
-        <button class="nav-item" type="button" data-view="employees"><span class="nav-icon">♙</span> Employee directory</button>
-        <button class="nav-item" type="button" data-view="calendar"><span class="nav-icon">▦</span> HR calendar</button>
-        <button class="nav-item" type="button" data-view="support"><span class="nav-icon">✉</span> Support inbox</button>
-        <button class="nav-item" type="button" data-view="services"><span class="nav-icon">✧</span> HR services</button>
-        <button class="nav-item" type="button" data-view="activity"><span class="nav-icon">◴</span> Client activity</button>
+        <div class="nav-section-group">
+          <p class="nav-section-title">Home</p>
+          <button class="nav-item active" type="button" data-view="dashboard"><span class="nav-icon">⌂</span> Overview</button>
+        </div>
+        <div class="nav-section-group">
+          <p class="nav-section-title">Clients</p>
+          <button class="nav-item" type="button" data-view="clients"><span class="nav-icon">♙</span> Client database</button>
+          <button class="nav-item" type="button" data-view="lifecycle"><span class="nav-icon">◷</span> Client setup & closure</button>
+        </div>
+        <div class="nav-section-group">
+          <p class="nav-section-title">HR work</p>
+          <button class="nav-item" type="button" data-view="documents"><span class="nav-icon">▤</span> Documents & approvals</button>
+          <button class="nav-item" type="button" data-view="uploads"><span class="nav-icon">⇧</span> Files from clients</button>
+          <button class="nav-item" type="button" data-view="requests"><span class="nav-icon">↗</span> HR requests</button>
+          <button class="nav-item" type="button" data-view="employees"><span class="nav-icon">♙</span> Employees</button>
+          <button class="nav-item" type="button" data-view="calendar"><span class="nav-icon">▦</span> Important dates</button>
+          <button class="nav-item" type="button" data-view="services"><span class="nav-icon">✧</span> Services</button>
+        </div>
+        <div class="nav-section-group">
+          <p class="nav-section-title">Messages & history</p>
+          <button class="nav-item" type="button" data-view="support"><span class="nav-icon">✉</span> Support inbox</button>
+          <button class="nav-item" type="button" data-view="activity"><span class="nav-icon">◴</span> Client activity</button>
+        </div>
       </nav>
       <div class="sidebar-bottom">
         <div class="current-user"><span class="avatar" id="user-avatar">VH</span><span class="user-meta"><strong id="sidebar-user-name">CRM User</strong><small id="sidebar-user-role">Client management</small></span><button id="signout-button" class="icon-button" type="button" aria-label="Sign out">↗</button></div>
