@@ -333,7 +333,6 @@ $("#client-preview-signout").addEventListener("click",signout);
 $("#client-password-form").addEventListener("submit",changePassword);
 $("#client-signout").addEventListener("click",signout);
 $("#client-preview-exit").addEventListener("click",signout);
-$("#client-preview-exit").addEventListener("click",signout);
 document.addEventListener("submit",async e=>{
  if(e.target.matches("#client-request-reply-form")){await replyToClientRequest(e);}
 });
