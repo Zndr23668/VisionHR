@@ -48,7 +48,7 @@ function mountClientLiveTools(){
   '<div id="vh-client-live-tools" class="vh-live-tools">'+
    '<span id="vh-client-live-status" class="vh-live-status is-connecting"><i></i><span>Connecting</span></span>'+
    '<button id="vh-client-live-toggle" class="vh-live-trigger" type="button" aria-label="Open live notifications" aria-expanded="false">'+
-    '<span aria-hidden="true">♧</span><b id="vh-client-live-count" class="vh-live-count" hidden>0</b></button>'+
+    '<span aria-hidden="true">🔔</span><b id="vh-client-live-count" class="vh-live-count" hidden>0</b></button>'+
   '</div>');
  document.body.insertAdjacentHTML("beforeend",
   '<aside id="vh-client-live-panel" class="vh-live-panel" aria-label="Live activity" hidden>'+
