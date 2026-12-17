@@ -262,5 +262,5 @@ footer span{padding:0 6px;color:#c5bdcc}
 .vh-skeleton-line{height:9px;border-radius:20px;background:linear-gradient(90deg,#f0edf4 20%,#faf9fc 45%,#f0edf4 70%);background-size:220% 100%;animation:vh-skeleton-shimmer 1.25s linear infinite;margin:9px 0}
 .vh-skeleton-line.short{width:35%}.vh-skeleton-line.medium{width:64%}.vh-skeleton-line.long{width:90%}.vh-skeleton-line.title{height:16px;width:46%;margin-bottom:18px}
 @keyframes vh-skeleton-shimmer{to{background-position:-220% 0}}
-@media(max-width:760px){.vh-skeleton-grid{grid-template-columns:repeat(2,minmax(0,1fr)}}
+@media(max-width:760px){.vh-skeleton-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.vh-skeleton-line{animation:none}}
