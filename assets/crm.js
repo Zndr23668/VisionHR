@@ -95,8 +95,16 @@ async function seedLifecycle(clientId,phase){
  await event(clientId,phase+"_started",phase==="offboarding"?"Offboarding checklist created":"Onboarding checklist created",list.length+" lifecycle tasks prepared.");
 }
 async function enter(){const name=currentProfile.full_name||currentUser.email;$("#sidebar-user-name").textContent=name;$("#sidebar-user-role").textContent=currentProfile.role==="superadmin"?"Superadmin":"Client management";$("#topbar-user-name").textContent=name;$("#user-avatar").textContent=initials(name);showOnly("workspace-view");await view("dashboard");}
+function crmSkeleton(){
+ return '<div class="vh-skeleton" aria-hidden="true"><div class="vh-skeleton-grid">' +
+  '<div class="vh-skeleton-card"><div class="vh-skeleton-line short"></div><div class="vh-skeleton-line title"></div><div class="vh-skeleton-line medium"></div></div>' +
+  '<div class="vh-skeleton-card"><div class="vh-skeleton-line short"></div><div class="vh-skeleton-line title"></div><div class="vh-skeleton-line medium"></div></div>' +
+  '<div class="vh-skeleton-card"><div class="vh-skeleton-line short"></div><div class="vh-skeleton-line title"></div><div class="vh-skeleton-line medium"></div></div>' +
+  '</div><div class="vh-skeleton-panel"><div class="vh-skeleton-line title"></div><div class="vh-skeleton-line long"></div><div class="vh-skeleton-line medium"></div><div class="vh-skeleton-line long"></div></div></div>';
+}
 async function view(v){
  currentView=v;heading(v);
+ const content=$("#view-content");content.setAttribute("aria-busy","true");content.innerHTML=crmSkeleton();
  try{
   if(v==="dashboard")await dashboard();
   else if(v==="clients")await clients();
@@ -110,17 +118,26 @@ async function view(v){
   else if(v==="calendar")await clientCalendar();
   else if(v==="services")await serviceCatalog();
   else if(v==="activity")await activity();
- }catch(e){$("#view-content").innerHTML='<section class="empty-card"><div class="empty-icon">!</div><h3>Could not load this section</h3><p>'+esc(e.message||"An unexpected error occurred.")+'</p><button class="button" data-retry>Try again</button></section>';}
+ }catch(e){content.innerHTML='<section class="empty-card"><div class="empty-icon">!</div><h3>Could not load this section</h3><p>'+esc(e.message||"An unexpected error occurred.")+'</p><button class="button" data-retry>Try again</button></section>';}
+ finally{content.removeAttribute("aria-busy");}
 }
 async function dashboard(){
- const [cs,ts,tickets,docs]=await Promise.all([rows(table.clients,"updated_at"),rows(table.tasks,"due_date",true),rows(table.tickets,"last_message_at"),rows(table.documents)]);
- const active=cs.filter(x=>x.status==="active").length,onboarding=cs.filter(x=>x.status==="onboarding").length,offboarding=cs.filter(x=>x.status==="offboarding").length;
- const outstanding= tickets.filter(x=>!["resolved","closed"].includes(x.status));
- const unsigned=docs.filter(x=>x.requires_signature&&["shared","viewed"].includes(x.status));
- const overdue=ts.filter(x=>x.due_date&&new Date(x.due_date)<new Date()&&x.status!=="completed");
+ const [cs,ts,tickets,docs]=await Promise.all([
+  supabase.from(table.clients).select("id,display_name,legal_name,main_email,status,assigned_manager,updated_at").order("updated_at",{ascending:false}).limit(1000),
+  supabase.from(table.tasks).select("id,due_date,status").order("due_date",{ascending:true}).limit(1000),
+  supabase.from(table.tickets).select("id,status").limit(1000),
+  supabase.from(table.documents).select("id,requires_signature,status").limit(1000)
+ ]);
+ for(const result of [cs,ts,tickets,docs])if(result.error)throw result.error;
+ const clientsData=cs.data||[],tasksData=ts.data||[],ticketsData=tickets.data||[],docsData=docs.data||[];
+
+ const active=clientsData.filter(x=>x.status==="active").length,onboarding=clientsData.filter(x=>x.status==="onboarding").length,offboarding=clientsData.filter(x=>x.status==="offboarding").length;
+ const outstanding=ticketsData.filter(x=>!["resolved","closed"].includes(x.status));
+ const unsigned=docsData.filter(x=>x.requires_signature&&["shared","viewed"].includes(x.status));
+ const overdue=tasksData.filter(x=>x.due_date&&new Date(x.due_date)<new Date()&&x.status!=="completed");
  $("#heading-actions").innerHTML='<button class="button" data-view-link="clients">All clients</button><button class="button primary" data-new-client>＋ Add client</button>';
  const stats=[["Active clients",active,"Accounts currently receiving support","♙"],["Onboarding",onboarding,"Clients being set up","↗"],["Offboarding",offboarding,"Accounts in transition","↘"],["Open support",outstanding.length,"Client requests awaiting action","✉"],["Pending signatures",unsigned.length,"Documents awaiting approval or signature","✎"],["Overdue tasks",overdue.length,"Lifecycle actions past due","◷"]];
- const recent=cs.slice(0,6);
+ const recent=clientsData.slice(0,6);
  $("#view-content").innerHTML=
  '<div class="stat-grid">'+stats.map(x=>'<article class="stat-card"><div class="stat-top"><span>'+esc(x[0])+'</span><i>'+x[3]+'</i></div><strong>'+x[1]+'</strong><small>'+esc(x[2])+'</small></article>').join("")+'</div>'+
  '<div class="dashboard-grid"><section class="panel-card"><div class="panel-title"><h3>Client lifecycle</h3><span>'+cs.length+' accounts</span></div><div class="lifecycle-stats">'+[["Prospects",cs.filter(x=>x.status==="prospect").length],["Onboarding",onboarding],["Active",active],["On hold",cs.filter(x=>x.status==="on_hold").length],["Offboarding",offboarding],["Offboarded",cs.filter(x=>x.status==="offboarded").length]].map(x=>'<div><strong>'+x[1]+'</strong><span>'+x[0]+'</span></div>').join("")+'</div></section>'+
@@ -477,7 +494,7 @@ async function activity(){
 }
 document.addEventListener("click",async e=>{
  try{
-  const nav=e.target.closest("[data-view]");if(nav){await log("view_section","crm_section",nav.dataset.view);await view(nav.dataset.view);return;}
+  const nav=e.target.closest("[data-view]");if(nav){void log("view_section","crm_section",nav.dataset.view);await view(nav.dataset.view);return;}
   const link=e.target.closest("[data-view-link]");if(link){await view(link.dataset.viewLink);return;}
   if(e.target.closest("[data-close-modal]")){$("#modal-root").innerHTML="";return;}
   if(e.target.closest("[data-new-client]")){await clientModal();return;}
