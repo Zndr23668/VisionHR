@@ -1,10 +1,14 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/+esm";
 const $=s=>document.querySelector(s),$$=s=>Array.from(document.querySelectorAll(s));
 const bucket="visionhr-client-files";
-let supabase,user,profile,client,clientLinks=[],activeView="overview",activeTicketId=null,toastTimer;
+let supabase,user,profile,client,clientLinks=[],previewClients=[],activeView="overview",activeTicketId=null,activeRequestId=null,toastTimer;
 const sectionMeta={
  overview:["Overview","YOUR ACCOUNT","Your HR service relationship at a glance."],
+ company:["Company profile","YOUR ORGANIZATION","Review your organization details and request changes."],
+ people:["Employee directory","YOUR PEOPLE","A shared directory of employees covered by your HR services."],
+ requests:["HR requests","REQUEST CENTER","Submit and track onboarding, payroll, recruiting and other HR work."],
  services:["HR services","YOUR SERVICES","The HR support services currently assigned to your organization."],
+ calendar:["HR calendar","IMPORTANT DATES","Upcoming payroll, compliance, renewal and HR service dates."],
  documents:["Documents & approvals","SECURE DOCUMENTS","Files, agreements, policies and items awaiting your approval."],
  uploads:["Send files to HR","SECURE FILE EXCHANGE","Send records and documents directly to your Visions HR team."],
  support:["Support inbox","CLIENT SUPPORT","Ask a question, send a request and follow the conversation."],
@@ -14,7 +18,7 @@ function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&l
 function date(v){if(!v)return "—";const d=new Date(v);return Number.isNaN(d.getTime())?"—":d.toLocaleDateString(undefined,{year:"numeric",month:"short",day:"numeric"});}
 function dt(v){if(!v)return "—";const d=new Date(v);return Number.isNaN(d.getTime())?"—":d.toLocaleString(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});}
 function badge(v){const c=String(v||"unknown").toLowerCase().replace(/[^a-z0-9_-]/g,"-");return '<span class="client-pill '+c+'">'+esc(String(v||"unknown").replace(/_/g," "))+'</span>';}
-function show(id){["client-login-view","client-workspace","client-password-view"].forEach(n=>{const el=document.getElementById(n);if(el)el.hidden=n!==id;});}
+function show(id){["client-login-view","client-preview-view","client-workspace","client-password-view"].forEach(n=>{const el=document.getElementById(n);if(el)el.hidden=n!==id;});}
 function errorMessage(selector,msg){const el=$(selector);if(el){el.textContent=msg;el.hidden=!msg;}}
 function toast(msg,error=false){const el=$("#client-toast");el.textContent=msg;el.classList.toggle("error",error);el.classList.add("visible");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("visible"),3600);}
 async function setup(){
@@ -26,26 +30,64 @@ async function adminRequest(body){const s=(await supabase.auth.getSession()).dat
 async function log(action,type,id,details={}){try{const s=(await supabase.auth.getSession()).data.session;if(!s?.access_token)return;await fetch("/api/activity",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+s.access_token,"x-visionhr-app":"client_portal"},body:JSON.stringify({action,entity_type:type,entity_id:String(id||""),details}),cache:"no-store"});}catch(e){console.warn("Client activity could not be logged",e);}}
 async function loadProfile(){
  const auth=await supabase.auth.getUser();if(auth.error||!auth.data.user)throw new Error("Your session has expired. Sign in again.");user=auth.data.user;
- const r=await supabase.from("admin_users").select("id,email,full_name,role,status,must_change_password").eq("id",user.id).single();
- if(r.error||!r.data||r.data.role!=="client"||r.data.status!=="active"){await supabase.auth.signOut();throw new Error("This account is not enabled for client portal access. Contact Visions HR.");}
+ const r=await supabase.from("admin_users").select("id,email,full_name,role,status,must_change_password,is_preview").eq("id",user.id).single();
+ if(r.error||!r.data||r.data.status!=="active"){await supabase.auth.signOut();throw new Error("This account is not enabled for client portal access. Contact Visions HR.");}
  profile=r.data;
+ if(profile.role==="superadmin"&&!profile.is_preview){
+  const available=await supabase.from("hr_clients").select("id,legal_name,display_name,status,service_plan,is_demo").neq("status","offboarded").order("is_demo",{ascending:false}).order("display_name",{ascending:true});
+  if(available.error)throw available.error;
+  previewClients=available.data||[];
+  if(!previewClients.length)throw new Error("There are no client organizations available to preview yet.");
+  client=null;clientLinks=[];return;
+ }
+ if(profile.role!=="client"){await supabase.auth.signOut();throw new Error("This account is not enabled for client portal access. Contact Visions HR.");}
  const links=await supabase.from("hr_client_portal_users").select("id,client_id,contact_name,email,is_primary,status").eq("user_id",user.id).eq("status","active");
  if(links.error)throw new Error("The client portal database has not been set up yet. Contact Visions HR.");
  clientLinks=links.data||[];if(!clientLinks.length)throw new Error("Your login is not linked to a client account yet. Contact your Visions HR representative.");
  const ids=clientLinks.map(x=>x.client_id);
- const clients=await supabase.from("hr_clients").select("id,legal_name,display_name,status,service_plan,contract_start,contract_end").in("id",ids);
+ const clients=await supabase.from("hr_clients").select("id,legal_name,display_name,industry,website,main_phone,main_email,address,status,service_plan,contract_start,contract_end,is_demo").in("id",ids);
  if(clients.error)throw clients.error;
  const found=clients.data||[];
  if(!found.length)throw new Error("The client account linked to this login could not be found.");
  client=found.find(c=>clientLinks.some(l=>l.client_id===c.id&&l.is_primary))||found[0];
 }
 function updateHeader(){
- $("#client-user-email").textContent=profile.email;
+ $("#client-user-email").textContent=profile.is_preview?"Client preview account":profile.email;
  $("#client-name").textContent=client.display_name||client.legal_name||profile.full_name||"Client";
- $("#client-company-name").textContent=client.legal_name+(client.service_plan?" · "+client.service_plan:"");
+ $("#client-company-name").textContent=(client.legal_name||client.display_name)+(client.service_plan?" · "+client.service_plan:"");
  $("#header-public-links").hidden=true;$("#header-user-actions").hidden=false;
+ $("#client-preview-banner").hidden=!profile.is_preview;
+}
+function renderPreviewSelector(){
+ const select=$("#client-preview-client-select");
+ select.innerHTML=previewClients.map(x=>'<option value="'+esc(x.id)+'">'+(x.is_demo?"DEMO · ":"")+esc(x.display_name||x.legal_name)+" · "+esc(x.status)+'</option>').join("");
+}
+async function startClientPreview(e){
+ e.preventDefault();errorMessage("#client-preview-error","");
+ const button=e.submitter;if(button)button.disabled=true;
+ try{
+  const session=(await supabase.auth.getSession()).data.session;
+  if(!session?.access_token)throw new Error("Sign in again with your superadmin account.");
+  const clientId=$("#client-preview-client-select").value;
+  const response=await fetch("/api/client-preview",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token,"x-visionhr-app":"client_portal_preview"},body:JSON.stringify({client_id:clientId}),cache:"no-store"});
+  const data=await response.json();
+  if(!response.ok||!data.ok||!data.token_hash)throw new Error(data.error||"The client preview session could not be created.");
+  await supabase.auth.signOut();
+  const verified=await supabase.auth.verifyOtp({token_hash:data.token_hash,type:data.verification_type||"magiclink"});
+  if(verified.error)throw verified.error;
+  await loadProfile();
+  if(profile.role!=="client"||profile.is_preview!==true)throw new Error("The preview did not enter a restricted client account.");
+  await log("enter_client_preview","hr_client",client.id,{client_name:client.display_name||client.legal_name});
+  await enter();
+ }catch(x){errorMessage("#client-preview-error",x.message||"Could not start client preview.");}
+ finally{if(button)button.disabled=false;}
 }
 async function enter(){
+ if(profile.role==="superadmin"&&!profile.is_preview){
+  $("#client-user-email").textContent="Superadmin · client preview";
+  $("#header-public-links").hidden=true;$("#header-user-actions").hidden=false;
+  $("#client-preview-banner").hidden=true;renderPreviewSelector();show("client-preview-view");return;
+ }
  updateHeader();show("client-workspace");
  if(profile.must_change_password){show("client-password-view");return;}
  await render("overview");
@@ -55,7 +97,9 @@ async function login(e){
  try{
   const r=await supabase.auth.signInWithPassword({email:$("#client-email").value.trim().toLowerCase(),password:$("#client-password").value});
   if(r.error)throw r.error;
-  await loadProfile();await log("login","session","client-portal",{client_id:client.id});await enter();
+  await loadProfile();
+  if(profile.role==="client")await log("login","session","client-portal",{client_id:client.id,is_preview:profile.is_preview===true});
+  await enter();
  }catch(x){await supabase?.auth.signOut().catch(()=>{});errorMessage("#client-login-error",x.message||"Could not sign in.");}
  finally{if(b)b.disabled=false;}
 }
@@ -75,7 +119,11 @@ async function render(v){
  setSection(v);const box=$("#client-view-content");box.innerHTML='<div class="client-loading">Loading…</div>';
  try{
   if(v==="overview")await overview(box);
+  else if(v==="company")await companyProfile(box);
+  else if(v==="people")await people(box);
+  else if(v==="requests")await requests(box);
   else if(v==="services")await services(box);
+  else if(v==="calendar")await calendar(box);
   else if(v==="documents")await documents(box);
   else if(v==="uploads")await uploads(box);
   else if(v==="support")await support(box);
@@ -196,9 +244,80 @@ async function updates(box){
  const visibleTasks=tasks.filter(x=>x.visible_to_client),visibleEvents=events.filter(x=>x.visible_to_client);
  box.innerHTML='<section class="client-panel"><div class="client-panel-head"><h3>Shared action items</h3><span>'+visibleTasks.filter(x=>x.status!=="completed").length+' open</span></div>'+(visibleTasks.length?'<div class="client-task-list">'+visibleTasks.map(t=>'<article><div><strong>'+esc(t.title)+'</strong><small>'+esc(t.description||"")+'</small></div><div>'+badgeClient(t.status)+'<small>'+(t.due_date?"Due "+date(t.due_date):"")+'</small></div></article>').join("")+'</div>':'<p class="client-muted">No action items have been shared with your organization.</p>')+'</section><section class="client-panel"><div class="client-panel-head"><h3>Updates from Visions HR</h3></div>'+(visibleEvents.length?visibleEvents.map(x=>'<div class="client-update"><strong>'+esc(x.title)+'</strong><small>'+dt(x.created_at)+'</small><p>'+esc(x.description||"")+'</p></div>').join(""):'<p class="client-muted">No new updates at this time.</p>')+'</section>';
 }
+
+async function companyProfile(box){
+ const c=client;
+ box.innerHTML='<section class="client-panel"><div class="client-panel-head"><h3>Organization details</h3><span>'+badgeClient(c.status)+'</span></div><div class="client-profile-grid">'+[
+  ["Legal name",c.legal_name],["Display name",c.display_name],["Industry",c.industry],["Website",c.website],["Main phone",c.main_phone],["Main email",c.main_email],["Business address",c.address],["Service plan",c.service_plan],["Contract start",date(c.contract_start)],["Contract end",date(c.contract_end)]
+ ].map(([label,value])=>'<div><small>'+esc(label)+'</small><strong>'+esc(value||"Not provided")+'</strong></div>').join("")+'</div><div class="client-form-actions"><button class="client-action-button" data-new-request="company_profile">Request a company profile change</button></div></section><section class="client-panel"><div class="client-panel-head"><h3>Portal access contacts</h3><span>'+clientLinks.length+' linked contact(s)</span></div><p class="client-muted">Your organization’s portal access is managed by Visions HR. Ask your account representative to add or remove authorized contacts.</p>'+clientLinks.map(x=>'<div class="client-contact-row"><strong>'+esc(x.contact_name||x.email||"Portal contact")+'</strong><small>'+esc(x.email||"")+'</small>'+(x.is_primary?'<span class="client-pill active">Primary contact</span>':"")+'</div>').join("")+'</section><p class="client-muted">For your security, company details are read-only in the portal. Submit a request to change legal, billing or contact information so your HR team can verify and update the client record.</p>';
+}
+async function people(box){
+ const r=await supabase.from("hr_client_employees").select("id,employee_number,first_name,last_name,work_email,department,job_title,employment_type,employment_status,hire_date,separation_date,work_location,manager_name").eq("client_id",client.id).order("last_name",{ascending:true}).limit(500);
+ if(r.error)throw r.error;const rows=r.data||[];
+ box.innerHTML='<section class="client-panel"><div class="client-panel-head"><div><h3>Employee directory</h3><small>'+rows.length+' employee record(s) · '+rows.filter(x=>x.employment_status==="active").length+' active</small></div><button class="client-action-button small" data-new-request="new_hire">＋ Request new hire</button></div><input id="employee-directory-search" class="client-search" type="search" placeholder="Search name, department or job title"><div class="client-employee-list" id="client-employee-list">'+(rows.length?rows.map(x=>'<article data-employee-search="'+esc([x.first_name,x.last_name,x.employee_number,x.work_email,x.department,x.job_title].join(" ").toLowerCase())+'"><div class="client-employee-avatar">'+esc((x.first_name||"?").slice(0,1)+(x.last_name||"").slice(0,1))+'</div><div class="client-employee-info"><strong>'+esc(x.first_name+" "+x.last_name)+'</strong><small>'+esc(x.job_title||"Role not set")+' · '+esc(x.department||"Unassigned department")+'</small><small>'+esc(x.work_email||"No work email")+(x.employee_number?" · ID "+esc(x.employee_number):"")+'</small></div><div class="client-employee-status">'+badgeClient(x.employment_status)+'<small>'+esc(x.employment_type||"")+'</small></div></article>').join(""):'<div class="client-content-card compact"><span class="empty-symbol">♙</span><h2>No employee records yet</h2><p>Your Visions HR team will populate this directory as employee records are onboarded. Submit a new-hire request to get started.</p><button class="client-action-button" data-new-request="new_hire">Request a new hire</button></div>')+'</div><div class="client-form-actions"><button class="client-outline-button" data-new-request="employee_change">Request employee record change</button><button class="client-outline-button" data-new-request="offboarding">Start offboarding</button></div></section><p class="client-muted">This directory contains work-related records shared for HR service delivery. Sensitive personal identifiers and confidential employee case files are not displayed here.</p>';
+ $("#employee-directory-search")?.addEventListener("input",e=>{$("#client-employee-list [data-employee-search]").forEach(row=>{row.hidden=!row.dataset.employeeSearch.includes(e.target.value.trim().toLowerCase());});});
+}
+const requestTypes=[
+ ["new_hire","New hire / employee onboarding"],["offboarding","Employee separation / offboarding"],["employee_change","Employee data or job change"],
+ ["recruiting","Recruitment / job requisition"],["payroll","Payroll change or payroll support"],["timekeeping","Timekeeping / attendance"],
+ ["leave_accommodation","Leave / accommodation request"],["benefits","Benefits administration"],["employee_relations","Employee relations / workplace issue"],
+ ["policy_handbook","Policy / employee handbook"],["compliance","Compliance / audit support"],["training","Training / manager coaching"],
+ ["service_change","Add or change an HR service"],["company_profile","Company profile / authorized contact change"],["general","General HR request"]
+];
+async function requests(box){
+ const r=await supabase.from("hr_client_requests").select("id,request_number,request_type,subject,description,priority,status,requested_for_date,employee_name,employee_email,created_at,updated_at").eq("client_id",client.id).order("created_at",{ascending:false}).limit(250);
+ if(r.error)throw r.error;const rows=r.data||[];
+ const open=rows.filter(x=>!["completed","cancelled"].includes(x.status)).length;$("#open-request-count").textContent=String(open);
+ const selected=rows.find(x=>x.id===activeRequestId)||null;
+ box.innerHTML='<section class="client-panel"><div class="client-panel-head"><div><h3>Your HR requests</h3><small>'+rows.length+' request(s) · '+open+' active</small></div><button class="client-action-button" data-new-request>＋ New HR request</button></div>'+(rows.length?'<div class="client-request-list">'+rows.map(x=>'<button class="client-request-row '+(selected?.id===x.id?"selected":"")+'" data-select-request="'+x.id+'"><div><strong>#'+esc(x.request_number)+' · '+esc(x.subject)+'</strong><small>'+esc(requestTypes.find(t=>t[0]===x.request_type)?.[1]||x.request_type)+' · '+date(x.created_at)+'</small></div><div>'+badgeClient(x.status)+' '+badgeClient(x.priority)+'</div></button>').join("")+'</div>':'<div class="client-content-card compact"><span class="empty-symbol">↗</span><h2>No HR requests yet</h2><p>Submit onboarding, offboarding, recruiting, payroll, leave, benefits or other HR requests here. Your team will track progress in this workspace.</p><button class="client-action-button" data-new-request>Start your first request</button></div>')+'</section>'+(selected?'<section class="client-panel">'+await requestThreadHtml(selected)+'</section>':"");
+}
+async function requestThreadHtml(row){
+ const messages=await supabase.from("hr_client_request_messages").select("id,sender_id,sender_name,body,created_at").eq("request_id",row.id).order("created_at",{ascending:true});
+ if(messages.error)throw messages.error;
+ return '<div class="client-request-detail-head"><div><p class="eyebrow">REQUEST #'+esc(row.request_number)+'</p><h3>'+esc(row.subject)+'</h3><small>'+esc(requestTypes.find(t=>t[0]===row.request_type)?.[1]||row.request_type)+' · '+badgeClient(row.status)+' '+badgeClient(row.priority)+'</small></div><span class="client-muted">Submitted '+date(row.created_at)+'</span></div><p class="client-request-description">'+esc(row.description||"No additional details.")+'</p>'+(row.employee_name?'<p class="client-muted">Employee: '+esc(row.employee_name)+(row.employee_email?" · "+esc(row.employee_email):"")+'</p>':"")+(row.requested_for_date?'<p class="client-muted">Requested date: '+date(row.requested_for_date)+'</p>':"")+'<div class="client-message-list">'+(messages.data||[]).map(m=>'<article class="'+(m.sender_id===user.id?"mine":"theirs")+'"><div><strong>'+esc(m.sender_id===user.id?"You":m.sender_name||"Visions HR")+'</strong><small>'+dt(m.created_at)+'</small></div><p>'+esc(m.body)+'</p></article>').join("")+'</div>'+(!["completed","cancelled"].includes(row.status)?'<form id="client-request-reply-form"><textarea name="body" placeholder="Add information or reply to your HR team…" required></textarea><button type="submit" class="client-action-button">Send update</button></form>':'<p class="client-muted">This request is '+esc(row.status)+'. Create a new request if further work is needed.</p>');
+}
+function openRequestForm(prefillType="general"){
+ const types=requestTypes.map(([value,label])=>'<option value="'+value+'"'+(prefillType===value?" selected":"")+'>'+esc(label)+'</option>').join("");
+ $("#client-modal-root").innerHTML='<div class="client-modal-backdrop"><section class="client-modal"><header><div><p class="eyebrow">VISIONS HR REQUEST CENTER</p><h2>Submit an HR request</h2></div><button data-client-modal-close>×</button></header><p>Send a structured request to your HR service team. Your request number and status will be available in the portal.</p><form id="new-client-request-form"><label for="request-type">Request category</label><select id="request-type" name="request_type">'+types+'</select><label for="request-subject">Request subject</label><input id="request-subject" name="subject" required maxlength="180" placeholder="Give this request a clear title"><div class="client-form-grid"><div><label for="request-employee">Employee name (if applicable)</label><input id="request-employee" name="employee_name" maxlength="140"></div><div><label for="request-employee-email">Employee work email</label><input id="request-employee-email" name="employee_email" type="email" maxlength="180"></div><div><label for="request-date">Requested effective / due date</label><input id="request-date" name="requested_for_date" type="date"></div><div><label for="request-priority">Priority</label><select id="request-priority" name="priority"><option value="normal">Normal</option><option value="high">High · time-sensitive</option></select></div><div><label for="request-department">Department</label><input id="request-department" name="department"></div><div><label for="request-job-title">Job title / position</label><input id="request-job-title" name="job_title"></div><div><label for="request-location">Work location</label><input id="request-location" name="work_location"></div><div><label for="request-manager">Manager / contact</label><input id="request-manager" name="manager_contact"></div></div><label for="request-details">Details and instructions</label><textarea id="request-details" name="description" required placeholder="Describe what you need, relevant dates and any next steps. For sensitive employee matters, share only the minimum necessary information and send supporting documents through secure upload."></textarea><div class="client-modal-actions"><button type="button" data-client-modal-close class="client-outline-button">Cancel</button><button type="submit" class="client-action-button">Submit request</button></div></form></section></div>';
+ $("#new-client-request-form").addEventListener("submit",submitClientRequest);
+}
+async function submitClientRequest(e){
+ e.preventDefault();const b=e.submitter;if(b)b.disabled=true;
+ try{
+  const v=Object.fromEntries(new FormData(e.currentTarget).entries());
+  const row={client_id:client.id,request_type:v.request_type,subject:v.subject.trim(),description:v.description.trim(),priority:v.priority,requested_for_date:v.requested_for_date||null,employee_name:v.employee_name.trim(),employee_email:v.employee_email.trim(),payload:{department:v.department,job_title:v.job_title,work_location:v.work_location,manager_contact:v.manager_contact},submitted_by:user.id};
+  const saved=await supabase.from("hr_client_requests").insert(row).select("id,request_number").single();if(saved.error)throw saved.error;
+  try{await supabase.from("hr_client_request_messages").insert({request_id:saved.data.id,sender_id:user.id,sender_name:profile.full_name||"Client contact",body:v.description.trim()});}catch(messageError){console.warn("Initial request message could not be added",messageError);}
+  await log("submit_hr_request","hr_client_request",saved.data.id,{request_type:v.request_type,request_number:saved.data.request_number});
+  $("#client-modal-root").innerHTML="";activeRequestId=saved.data.id;toast("HR request submitted. Your request number is #"+saved.data.request_number+".");await requests($("#client-view-content"));
+ }catch(x){toast(x.message||"The HR request could not be submitted.",true);if(b)b.disabled=false;}
+}
+async function replyToClientRequest(e){
+ e.preventDefault();const b=e.submitter;if(b)b.disabled=true;
+ try{
+  const body=new FormData(e.currentTarget).get("body").trim();if(!body)throw new Error("Enter a message first.");
+  const r=await supabase.from("hr_client_request_messages").insert({request_id:activeRequestId,sender_id:user.id,sender_name:profile.full_name||"Client contact",body});
+  if(r.error)throw r.error;await log("reply_hr_request","hr_client_request",activeRequestId,{});
+  toast("Update sent to your HR team.");await requests($("#client-view-content"));
+ }catch(x){toast(x.message||"Your update could not be sent.",true);if(b)b.disabled=false;}
+}
+async function calendar(box){
+ const [events,tasks]=await Promise.all([
+  supabase.from("hr_client_calendar_items").select("id,title,description,event_type,starts_at,due_at,status,location").eq("client_id",client.id).order("due_at",{ascending:true}).limit(250),
+  supabase.from("hr_client_tasks").select("id,title,description,status,phase,priority,due_date").eq("client_id",client.id).eq("visible_to_client",true).order("due_date",{ascending:true}).limit(250)
+ ]);
+ if(events.error)throw events.error;if(tasks.error)throw tasks.error;
+ const items=[...(events.data||[]).map(x=>({...x,kind:"calendar",when:x.due_at||x.starts_at})),...(tasks.data||[]).map(x=>({...x,kind:"task",when:x.due_date}))].sort((a,b)=>new Date(a.when||"2999-12-31")-new Date(b.when||"2999-12-31"));
+ box.innerHTML='<section class="client-panel"><div class="client-panel-head"><h3>Upcoming HR dates and shared actions</h3><span>'+items.length+' items</span></div>'+(items.length?'<div class="client-calendar-list">'+items.map(x=>'<article><div class="client-calendar-date"><strong>'+esc(x.when?new Date(x.when).getDate():"—")+'</strong><small>'+esc(x.when?new Date(x.when).toLocaleDateString(undefined,{month:"short"}):"No date")+'</small></div><div class="client-calendar-info"><strong>'+esc(x.title)+'</strong><small>'+esc(x.kind==="task"?"Shared action · "+x.phase:"HR calendar · "+x.event_type)+'</small><p>'+esc(x.description||"")+'</p>'+(x.location?'<small>'+esc(x.location)+'</small>':"")+'</div><div>'+badgeClient(x.status)+(x.kind==="task"?'<small>'+badgeClient(x.priority)+'</small>':"")+'</div></article>').join("")+'</div>':'<div class="client-content-card compact"><span class="empty-symbol">▦</span><h2>No calendar items yet</h2><p>Your HR team will share payroll, compliance, renewal, training and onboarding dates here.</p></div>')+'</section><p class="client-muted">For a new date or a change to an upcoming deadline, send a request through the HR request center.</p>';
+}
+
 document.addEventListener("click",async e=>{
  try{
   const nav=e.target.closest("[data-client-view]");if(nav){await render(nav.dataset.clientView);return;}
+  const newReq=e.target.closest("[data-new-request]");if(newReq){openRequestForm(newReq.dataset.newRequest||"general");return;}
+  const selectReq=e.target.closest("[data-select-request]");if(selectReq){activeRequestId=selectReq.dataset.selectRequest;await requests($("#client-view-content"));return;}
+  const previewExit=e.target.closest("#client-preview-exit");if(previewExit){await signout();return;}
+  const previewSignout=e.target.closest("#client-preview-signout");if(previewSignout){await signout();return;}
   if(e.target.closest("[data-client-modal-close]")){$("#client-modal-root").innerHTML="";return;}
   const download=e.target.closest("[data-download-doc]");if(download){await downloadDoc(download.dataset.downloadDoc);return;}
   const sign=e.target.closest("[data-sign-doc]");if(sign){await signDoc(sign.dataset.signDoc);return;}
@@ -208,8 +327,15 @@ document.addEventListener("click",async e=>{
  }catch(x){toast(x.message||"Could not complete the action.",true);}
 });
 $("#client-login-form").addEventListener("submit",login);
+$("#client-preview-form").addEventListener("submit",startClientPreview);
+$("#client-preview-signout").addEventListener("click",signout);
 $("#client-password-form").addEventListener("submit",changePassword);
 $("#client-signout").addEventListener("click",signout);
+$("#client-preview-exit").addEventListener("click",signout);
+$("#client-preview-exit").addEventListener("click",signout);
+document.addEventListener("submit",async e=>{
+ if(e.target.matches("#client-request-reply-form")){await replyToClientRequest(e);}
+});
 async function init(){
  $("#client-year").textContent=String(new Date().getFullYear());
  try{
