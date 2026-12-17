@@ -2,6 +2,63 @@
   const body = document.body;
   if (!body || body.classList.contains('modern-secondary-page')) return;
   body.classList.add('modern-secondary-page');
+  // Prefetch internal page shells when a visitor signals likely navigation intent.
+  const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  const canWarm = !connection?.saveData && !/^(slow-2g|2g)$/.test(connection?.effectiveType || "");
+  const warmed = new Set();
+  const warmLink = (link) => {
+    if (!canWarm || !link || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
+    let url;
+    try { url = new URL(link.href, location.href); } catch { return; }
+    if (url.origin !== location.origin || (url.pathname === location.pathname && url.hash)) return;
+    if (/^\/(api|_next|wp-admin)(\/|$)/.test(url.pathname) || /\.(pdf|zip|png|jpe?g|webp|svg|mp4|mp3)$/i.test(url.pathname)) return;
+    const key = url.pathname + url.search;
+    if (warmed.has(key)) return;
+    warmed.add(key);
+    const hint = document.createElement("link");
+    hint.rel = "prefetch"; hint.href = url.href; hint.as = "document"; hint.fetchPriority = "low";
+    document.head.appendChild(hint);
+  };
+  document.addEventListener("pointerover", event => {
+    const link = event.target.closest && event.target.closest("a[href]");
+    if (link) warmLink(link);
+  }, { passive: true });
+  document.addEventListener("focusin", event => {
+    const link = event.target.closest && event.target.closest("a[href]");
+    if (link) warmLink(link);
+  });
+  document.addEventListener("touchstart", event => {
+    const link = event.target.closest && event.target.closest("a[href]");
+    if (link) warmLink(link);
+  }, { passive: true });
+
+  document.querySelectorAll("img").forEach(img => {
+    const isBrand = !!img.closest(".brand, .brand-footer, .sidebar-brand, .mobile-brand");
+    const isHero = !!img.closest(".hero, .modern-secondary-hero") || img.hasAttribute("fetchpriority");
+    img.decoding = "async";
+    if (!isBrand && !isHero && !img.hasAttribute("loading")) img.loading = "lazy";
+    if (isHero && !img.hasAttribute("fetchpriority")) img.fetchPriority = "high";
+  });
+
+  let routeProgressTimer = 0;
+  let routeProgress = document.getElementById("site-route-progress");
+  if (!routeProgress) {
+    routeProgress = document.createElement("div");
+    routeProgress.id = "site-route-progress";
+    routeProgress.setAttribute("aria-hidden", "true");
+    document.body.appendChild(routeProgress);
+  }
+  document.addEventListener("click", event => {
+    const link = event.target.closest && event.target.closest("a[href]");
+    if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if ((link.target && link.target !== "_self") || link.hasAttribute("download")) return;
+    let url;
+    try { url = new URL(link.href, location.href); } catch { return; }
+    if (url.origin !== location.origin || (url.pathname === location.pathname && url.search === location.search)) return;
+    window.clearTimeout(routeProgressTimer);
+    routeProgressTimer = window.setTimeout(() => routeProgress.classList.add("is-active"), 100);
+  });
+
   const headerHtml = [
     '<header class="site-header" id="top"><div class="container nav-wrap">',
     '<a class="brand" href="/" aria-label="Visions Human Resource Services home"><img src="/wp-content/uploads/2026/05/New-Logo.png" alt="Visions Human Resource Services"></a>',
