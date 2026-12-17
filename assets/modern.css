@@ -976,3 +976,8 @@ h1 em,h2 em { color:var(--purple);font-family:"DM Serif Display",Georgia,serif;f
 .primary-nav .nav-crm span{color:var(--purple);font-size:12px}
 @media(max-width:1100px) and (min-width:761px){.primary-nav .nav-crm{min-height:30px;padding:0 6px;font-size:8px}}
 @media(max-width:760px){.primary-nav .nav-crm{justify-content:flex-start;min-height:45px;padding:12px 2px;border:0;border-bottom:1px solid #eeeaf2;background:transparent;font-size:13px}}
+
+/* Perceived-performance navigation feedback */
+#site-route-progress{position:fixed;z-index:100000;top:0;left:0;width:0;height:3px;opacity:0;pointer-events:none;background:linear-gradient(90deg,#b9a5d0,#5d4787,#d9c8eb);box-shadow:0 0 10px #5d478755;transition:width .35s ease,opacity .2s ease}
+#site-route-progress.is-active{width:76%;opacity:1}
+@media(prefers-reduced-motion:reduce){#site-route-progress{transition:none}}
