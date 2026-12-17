@@ -301,3 +301,80 @@ footer span{padding:0 6px;color:#c5bdcc}
 @keyframes vhLiveHighlight{0%{border-color:#d6a45a;box-shadow:0 0 0 4px #d6a45a20}100%{border-color:var(--line);box-shadow:0 0 0 0 transparent}}
 @media(prefers-reduced-motion:reduce){.vh-live-status.is-live i,.vh-live-status.is-connecting i,.vh-live-highlight{animation:none!important}}
 @media(max-width:760px){#header-user-actions{gap:8px}.vh-live-status span{display:none}.vh-live-panel{top:68px;right:10px}}
+
+
+/* Plain-language navigation and accessible client controls */
+.client-nav-group{display:grid;gap:4px}
+.client-nav-group-title{margin:9px 10px 3px;color:#898092;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.client-nav-items{display:grid;gap:4px}
+.client-side-nav{gap:9px;padding:12px}
+.client-side-nav button{min-height:46px;padding:12px 13px;font-size:13px;line-height:1.3;border:1px solid transparent;gap:9px}
+.client-side-nav button:hover{background:#f8f5fb;border-color:#e8e1f0}
+.client-side-nav button.active{background:#eee8f6;color:#352653;border-color:#ded3ea;box-shadow:inset 3px 0 #5c4787}
+.client-side-nav button span:not(.vh-live-dot){min-width:23px;min-height:23px;display:inline-grid;place-items:center;font-size:11px;font-weight:800;background:#eee8f6;color:#483366}
+.client-side-nav button.vh-live-attention{background:#fff6e8;border-color:#f0d9b5;color:#80531f}
+.client-main{min-width:0}
+.client-section-head h2{font-family:"DM Sans",sans-serif;font-weight:800;font-size:28px;letter-spacing:-.025em}
+.client-section-head p:not(.eyebrow){font-size:13px;line-height:1.5}
+.client-welcome h1{font-family:"DM Sans",sans-serif;font-weight:800;letter-spacing:-.035em}
+.client-welcome p:not(.eyebrow){font-size:14px;line-height:1.5}
+.client-stats article{padding:18px}
+.client-stats small{font-size:12px}
+.client-stats strong{font-size:26px}
+.client-panel{padding:19px}
+.client-panel-head h3{font-size:16px;font-weight:800}
+.client-panel p,.client-panel li{font-size:13px;line-height:1.6}
+.client-portal button{font-weight:700;cursor:pointer;transition:background-color .15s ease,border-color .15s ease,color .15s ease,transform .15s ease}
+.client-portal button:focus-visible,.client-portal a:focus-visible,.client-portal input:focus-visible,.client-portal select:focus-visible,.client-portal textarea:focus-visible{outline:3px solid #9b82bf;outline-offset:2px}
+.client-portal .primary-button{min-height:48px;padding:13px 18px;border:2px solid #342653;border-radius:11px;background:#342653;color:#fff;font-size:14px;font-weight:800;box-shadow:none}
+.client-portal .primary-button:hover{background:#4d3970;border-color:#4d3970;transform:translateY(-1px)}
+.client-portal .primary-button:disabled{opacity:.55;transform:none}
+.client-portal button:not(.primary-button):not(.client-side-nav button):not(.vh-live-trigger):not(.vh-live-panel button):not(.client-request-row):not(.client-upload-drop):not(.icon-button){min-height:42px}
+.client-portal input,.client-portal select,.client-portal textarea{min-height:44px;padding:11px 13px;font-size:14px;border:1px solid #d9d2e1;border-radius:10px;background:#fff;color:#292238}
+.client-portal label{font-size:13px;font-weight:700;color:#514a5e}
+.client-portal .client-search{min-height:46px;font-size:14px}
+.client-portal .client-request-row{min-height:58px;padding:14px 12px}
+.client-portal .client-panel-head button,.client-portal .client-form-actions button,.client-portal .client-request-detail-head button{min-height:42px;padding:10px 14px;border:1px solid #d7cddd;border-radius:10px;background:#fff;color:#45315f;font-size:13px;font-weight:800}
+.client-portal .client-panel-head button:hover,.client-portal .client-form-actions button:hover{background:#f3eef8;border-color:#c9b9d8}
+.client-portal .client-form-actions .primary-button{background:#342653;color:#fff;border-color:#342653}
+.client-portal .client-modal{font-size:14px}
+.client-portal .client-modal input,.client-portal .client-modal select,.client-portal .client-modal textarea{min-height:46px;font-size:14px}
+.client-portal .client-modal textarea{min-height:100px}
+.client-portal .client-content-card h2{font-family:"DM Sans",sans-serif;font-weight:800}
+.client-portal .client-content-card p{font-size:13px}
+#header-user-actions button{min-height:42px;padding:9px 14px;border:1px solid #d6cedf;border-radius:10px;background:#fff;color:#392a54;font-size:13px;font-weight:800}
+#header-user-actions button:hover{background:#f2edf7}
+#vh-client-live-toggle{width:42px;height:42px;border-radius:11px;font-size:19px}
+#vh-client-live-toggle .vh-live-count{min-width:19px;height:19px;font-size:10px;line-height:19px}
+.vh-live-status{font-size:11px}
+.vh-live-panel-head strong{font-size:14px}
+.vh-live-panel-head small,.vh-live-panel-foot span{font-size:11px}
+.vh-live-item strong{font-size:13px}
+.vh-live-item small{font-size:11px}
+.vh-live-panel-head button,.vh-live-panel-foot button{font-size:12px;min-height:38px;padding:7px 10px}
+@media(max-width:980px){
+ .client-workspace{width:min(100% - 28px,1380px);margin:24px auto 40px}
+ .client-portal-layout{grid-template-columns:1fr;gap:14px}
+ .client-side-nav{position:sticky;top:6px;z-index:8;display:flex;align-items:stretch;gap:12px;overflow-x:auto;white-space:nowrap;border-radius:12px;padding:10px;background:#fff;box-shadow:0 5px 20px #34265310;scrollbar-width:thin}
+ .client-nav-group{display:contents}
+ .client-nav-group-title{display:none}
+ .client-nav-items{display:flex;gap:6px}
+ .client-side-nav button{flex:0 0 auto;min-height:44px;padding:10px 13px}
+ .client-section-head{margin-top:5px}
+}
+@media(max-width:560px){
+ .client-header{padding:0 12px}
+ .client-brand img{width:100px}
+ .client-brand span{font-size:9px}
+ .client-workspace{width:calc(100% - 22px)}
+ .client-welcome h1{font-size:29px}
+ .client-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .client-stats article{padding:13px}
+ .client-stats strong{font-size:23px}
+ .client-section-head h2{font-size:24px}
+ .client-side-nav{top:0}
+ .vh-live-status{display:none}
+ .vh-live-panel{top:65px;right:8px}
+ .client-portal .primary-button{width:100%}
+}
+@media(prefers-reduced-motion:reduce){.client-portal button{transition:none}}
