@@ -97,7 +97,7 @@ async function loadProfile() {
   if (auth.error || !auth.data.user) throw new Error("Your sign-in has expired. Sign in again.");
   currentUser = auth.data.user;
   const result = await supabase.from("admin_users")
-    .select("id,email,full_name,role,status,must_change_password")
+    .select("id,email,full_name,role,status,must_change_password,crm_access")
     .eq("id", currentUser.id).single();
   if (result.error || !result.data || result.data.status !== "active") {
     await supabase.auth.signOut();
