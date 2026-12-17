@@ -192,3 +192,7 @@ body.modern-secondary-page .modern-secondary-footer .footer-bottom a:hover { col
   body.modern-secondary-page .modern-secondary-footer .footer-details { grid-template-columns: 1fr; }
   body.modern-secondary-page .modern-secondary-footer .footer-details > div:first-child { grid-column: auto; }
 }
+/* Perceived-performance navigation feedback */
+#site-route-progress{position:fixed;z-index:100000;top:0;left:0;width:0;height:3px;opacity:0;pointer-events:none;background:linear-gradient(90deg,#b9a5d0,#5d4787,#d9c8eb);box-shadow:0 0 10px #5d478755;transition:width .35s ease,opacity .2s ease}
+#site-route-progress.is-active{width:76%;opacity:1}
+@media(prefers-reduced-motion:reduce){#site-route-progress{transition:none}}
