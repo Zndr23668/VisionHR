@@ -319,8 +319,6 @@ document.addEventListener("click",async e=>{
   const nav=e.target.closest("[data-client-view]");if(nav){await render(nav.dataset.clientView);return;}
   const newReq=e.target.closest("[data-new-request]");if(newReq){openRequestForm(newReq.dataset.newRequest||"general");return;}
   const selectReq=e.target.closest("[data-select-request]");if(selectReq){activeRequestId=selectReq.dataset.selectRequest;await requests($("#client-view-content"));return;}
-  const previewExit=e.target.closest("#client-preview-exit");if(previewExit){await signout();return;}
-  const previewSignout=e.target.closest("#client-preview-signout");if(previewSignout){await signout();return;}
   if(e.target.closest("[data-client-modal-close]")){$("#client-modal-root").innerHTML="";return;}
   const download=e.target.closest("[data-download-doc]");if(download){await downloadDoc(download.dataset.downloadDoc);return;}
   const sign=e.target.closest("[data-sign-doc]");if(sign){await signDoc(sign.dataset.signDoc);return;}
