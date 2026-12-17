@@ -45,6 +45,22 @@
       </div>
     </section>
 
+    <section id="client-preview-view" class="client-preview-view" hidden>
+      <div class="client-card client-preview-card">
+        <span class="card-mark">◇</span>
+        <p class="eyebrow">SUPERADMIN · CLIENT PREVIEW</p>
+        <h2>Enter the client experience.</h2>
+        <p class="muted">Choose an organization and open the portal through a separate, restricted client account. This preview has client-user permissions only; it does not open the Admin Console or staff CRM.</p>
+        <form id="client-preview-form">
+          <label for="client-preview-client-select">Client organization</label>
+          <select id="client-preview-client-select" required></select>
+          <p id="client-preview-error" class="error-message" role="alert" hidden></p>
+          <button class="primary-button" type="submit">Enter as client user <span>→</span></button>
+        </form>
+        <button id="client-preview-signout" class="client-preview-signout" type="button">Sign out of superadmin account</button>
+      </div>
+    </section>
+
     <section id="client-password-view" class="client-password-view" hidden>
       <div class="client-card password-card">
         <span class="card-mark">◇</span>
@@ -67,10 +83,15 @@
         <div><p class="eyebrow">CLIENT WORKSPACE</p><h1>Welcome, <span id="client-name">Client</span>.</h1><p id="client-company-name">Your private Visions HR workspace.</p></div>
         <span class="account-status">Account active</span>
       </div>
+      <div id="client-preview-banner" class="client-preview-banner" hidden><div><strong>Client-only preview session</strong><span>This is a separate client user account. Admin and staff CRM permissions are not active in this session.</span></div><button id="client-preview-exit" type="button">End preview</button></div>
       <div class="client-portal-layout">
         <nav class="client-side-nav" aria-label="Client portal sections">
           <button class="active" data-client-view="overview">Overview</button>
+          <button data-client-view="company">Company profile</button>
+          <button data-client-view="people">Employee directory</button>
+          <button data-client-view="requests">HR requests <span id="open-request-count">0</span></button>
           <button data-client-view="services">HR services</button>
+          <button data-client-view="calendar">HR calendar</button>
           <button data-client-view="documents">Documents & approvals <span id="pending-doc-count">0</span></button>
           <button data-client-view="uploads">Send files to HR</button>
           <button data-client-view="support">Support inbox <span id="open-ticket-count">0</span></button>
