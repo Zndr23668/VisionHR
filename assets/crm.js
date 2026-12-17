@@ -62,7 +62,7 @@ function mountCrmLiveTools(){
   '<div id="vh-crm-live-tools" class="vh-live-tools">'+
    '<span id="vh-crm-live-status" class="vh-live-status is-connecting"><i></i><span>Connecting</span></span>'+
    '<button id="vh-crm-live-toggle" class="vh-live-trigger" type="button" aria-label="Open live notifications" aria-expanded="false">'+
-    '<span aria-hidden="true">♧</span><b id="vh-crm-live-count" class="vh-live-count" hidden>0</b></button>'+
+    '<span aria-hidden="true">🔔</span><b id="vh-crm-live-count" class="vh-live-count" hidden>0</b></button>'+
   '</div>');
  document.body.insertAdjacentHTML("beforeend",
   '<aside id="vh-crm-live-panel" class="vh-live-panel" aria-label="Live activity" hidden>'+
