@@ -2,6 +2,7 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const $=s=>document.querySelector(s),$$=s=>Array.from(document.querySelectorAll(s));
 const bucket="visionhr-client-files";
 let supabase,user,profile,client,clientLinks=[],previewClients=[],activeView="overview",activeTicketId=null,activeRequestId=null,toastTimer;
+let liveChannel=null,liveTimer=null,liveUnread=0,liveNotices=[],liveRefreshPending=false;
 const sectionMeta={
  overview:["Overview","YOUR ACCOUNT","Your HR service relationship at a glance."],
  company:["Company profile","YOUR ORGANIZATION","Review your organization details and request changes."],
@@ -21,6 +22,176 @@ function badge(v){const c=String(v||"unknown").toLowerCase().replace(/[^a-z0-9_-
 function show(id){["client-login-view","client-preview-view","client-workspace","client-password-view"].forEach(n=>{const el=document.getElementById(n);if(el)el.hidden=n!==id;});}
 function errorMessage(selector,msg){const el=$(selector);if(el){el.textContent=msg;el.hidden=!msg;}}
 function toast(msg,error=false){const el=$("#client-toast");el.textContent=msg;el.classList.toggle("error",error);el.classList.add("visible");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("visible"),3600);}
+
+const clientLiveSections = {
+ hr_client_requests:"requests", hr_client_request_messages:"requests",
+ hr_support_tickets:"support", hr_support_messages:"support",
+ hr_client_documents:"documents", hr_document_signatures:"documents",
+ hr_client_services:"services", hr_service_catalog:"services",
+ hr_client_tasks:"updates", hr_client_events:"updates",
+ hr_client_calendar_items:"calendar", hr_client_employees:"people",
+ hr_client_uploads:"uploads", hr_client_portal_users:"company"
+};
+const clientLiveLabels = {
+ hr_client_requests:"HR request", hr_client_request_messages:"request message",
+ hr_support_tickets:"support ticket", hr_support_messages:"support message",
+ hr_client_documents:"document", hr_document_signatures:"document approval",
+ hr_client_services:"HR service", hr_service_catalog:"service catalogue",
+ hr_client_tasks:"HR task", hr_client_events:"team update",
+ hr_client_calendar_items:"calendar item", hr_client_employees:"employee record",
+ hr_client_uploads:"uploaded file", hr_client_portal_users:"portal access"
+};
+function mountClientLiveTools(){
+ const host=$("#header-user-actions");
+ if(!host||$("#vh-client-live-tools"))return;
+ host.insertAdjacentHTML("afterbegin",
+  '<div id="vh-client-live-tools" class="vh-live-tools">'+
+   '<span id="vh-client-live-status" class="vh-live-status is-connecting"><i></i><span>Connecting</span></span>'+
+   '<button id="vh-client-live-toggle" class="vh-live-trigger" type="button" aria-label="Open live notifications" aria-expanded="false">'+
+    '<span aria-hidden="true">♧</span><b id="vh-client-live-count" class="vh-live-count" hidden>0</b></button>'+
+  '</div>');
+ document.body.insertAdjacentHTML("beforeend",
+  '<aside id="vh-client-live-panel" class="vh-live-panel" aria-label="Live activity" hidden>'+
+   '<div class="vh-live-panel-head"><div><strong>Live activity</strong><small id="vh-client-live-caption">Updates from your Visions HR team</small></div>'+
+   '<button id="vh-client-live-clear" type="button">Mark read</button></div>'+
+   '<div id="vh-client-live-list" class="vh-live-list"><p class="vh-live-empty">You are all caught up.</p></div>'+
+   '<div class="vh-live-panel-foot"><span id="vh-client-live-footnote">Changes sync automatically.</span>'+
+   '<button id="vh-client-live-refresh" type="button" data-vh-live-refresh hidden>Refresh now</button></div>'+
+  '</aside>');
+ $("#vh-client-live-toggle").addEventListener("click",e=>{
+  e.stopPropagation();const panel=$("#vh-client-live-panel");
+  panel.hidden=!panel.hidden;$("#vh-client-live-toggle").setAttribute("aria-expanded",String(!panel.hidden));
+ });
+ $("#vh-client-live-clear").addEventListener("click",()=>{
+  liveUnread=0;renderClientLivePanel();
+ });
+ $("#vh-client-live-list").addEventListener("click",async e=>{
+  const item=e.target.closest("[data-live-open]");
+  if(item){$("#vh-client-live-panel").hidden=true;await render(item.dataset.liveOpen);}
+ });
+ $("#vh-client-live-refresh").addEventListener("click",async()=>{
+  $("#vh-client-live-panel").hidden=true;liveRefreshPending=false;
+  await refreshClientLiveView();
+ });
+ document.addEventListener("click",e=>{
+  if(!e.target.closest("#vh-client-live-tools")&&!e.target.closest("#vh-client-live-panel")){
+   const panel=$("#vh-client-live-panel");if(panel)panel.hidden=true;
+   const button=$("#vh-client-live-toggle");if(button)button.setAttribute("aria-expanded","false");
+  }
+ });
+}
+function setClientLiveStatus(label,mode){
+ const el=$("#vh-client-live-status");if(!el)return;
+ el.className="vh-live-status "+(mode||"");
+ const txt=el.querySelector("span");if(txt)txt.textContent=label;
+}
+function renderClientLivePanel(){
+ const list=$("#vh-client-live-list");if(!list)return;
+ list.innerHTML=liveNotices.length?liveNotices.map(n=>
+  '<button type="button" class="vh-live-item" data-live-open="'+esc(n.section)+'">'+
+   '<strong>'+esc(n.title)+'</strong><small>'+esc(n.detail)+' · '+esc(dt(n.at))+'</small></button>'
+ ).join(""):'<p class="vh-live-empty">You are all caught up. New requests, replies and updates will appear here.</p>';
+ const count=$("#vh-client-live-count");
+ if(count){count.textContent=liveUnread>9?"9+":String(liveUnread);count.hidden=liveUnread===0;}
+ const clear=$("#vh-client-live-clear");if(clear)clear.textContent=liveUnread?"Mark read":"Up to date";
+ const refresh=$("#vh-client-live-refresh");if(refresh)refresh.hidden=!liveRefreshPending;
+ const foot=$("#vh-client-live-footnote");if(foot)foot.textContent=liveRefreshPending?"A change is waiting while you finish editing.":"Changes sync automatically.";
+}
+function addClientLiveNotice(title,detail,section){
+ liveNotices.unshift({title,detail,section,at:new Date().toISOString()});
+ liveNotices=liveNotices.slice(0,12);liveUnread++;renderClientLivePanel();
+}
+function markClientLiveSection(section){
+ const nav=$('[data-client-view="'+section+'"]');if(!nav)return;
+ nav.classList.add("vh-live-attention");
+ if(!nav.querySelector(".vh-live-dot"))nav.insertAdjacentHTML("beforeend",'<i class="vh-live-dot" aria-label="New activity"></i>');
+}
+function clearClientLiveSection(section){
+ const nav=$('[data-client-view="'+section+'"]');if(!nav)return;
+ nav.classList.remove("vh-live-attention");nav.querySelector(".vh-live-dot")?.remove();
+}
+function clientLiveOwnChange(row){
+ return ["actor_id","created_by","updated_by","uploaded_by","submitted_by","sender_id","reviewed_by","signer_user_id"].some(k=>row&&row[k]&&user&&row[k]===user.id);
+}
+function clientLiveEditorOpen(){
+ const active=document.activeElement;
+ return !!($("#client-modal-root")&&$("#client-modal-root").childElementCount) ||
+  !!(active&&active.closest&&active.closest("#client-view-content form"));
+}
+function flashClientLiveCards(){
+ const cards=$("#client-view-content .client-stats article, #client-view-content .client-panel");
+ cards.slice(0,5).forEach(el=>{
+  el.classList.remove("vh-live-highlight");void el.offsetWidth;el.classList.add("vh-live-highlight");
+  setTimeout(()=>el.classList.remove("vh-live-highlight"),2300);
+ });
+}
+async function refreshClientLiveView(){
+ if(!client||!activeView)return;
+ liveRefreshPending=false;setClientLiveStatus("Live","is-live");renderClientLivePanel();
+ try{await render(activeView);flashClientLiveCards();}
+ catch(e){console.warn("Live client view refresh failed",e);setClientLiveStatus("Sync issue","is-warning");}
+}
+function queueClientLiveRefresh(section){
+ if(activeView!=="overview"&&activeView!==section)return;
+ if(clientLiveEditorOpen()){
+  liveRefreshPending=true;setClientLiveStatus("Update waiting","is-warning");renderClientLivePanel();return;
+ }
+ clearTimeout(liveTimer);
+ liveTimer=setTimeout(()=>{void refreshClientLiveView();},650);
+}
+function handleClientLiveChange(tableName,payload){
+ const section=clientLiveSections[tableName];if(!section)return;
+ const row=payload.new||payload.old||{};
+ markClientLiveSection(section);
+ const own=clientLiveOwnChange(row);
+ if(!own){
+  const verb=payload.eventType==="INSERT"?"New":payload.eventType==="DELETE"?"Removed":"Updated";
+  const label=clientLiveLabels[tableName]||"account item";
+  const detail=(row.subject||row.title||row.file_name||row.sender_name||"Your client workspace")+
+   (row.status?" · "+String(row.status).replace(/_/g," "):"");
+  addClientLiveNotice(verb+" "+label,detail,section);
+  toast(verb+" "+label.toLowerCase()+".");
+ }
+ queueClientLiveRefresh(section);
+}
+function startClientLiveUpdates(){
+ if(!supabase||!client?.id||!user?.id)return;
+ if(liveChannel){void supabase.removeChannel(liveChannel);liveChannel=null;}
+ mountClientLiveTools();setClientLiveStatus("Connecting","is-connecting");
+ const channel=supabase.channel("visionhr-client-live-"+client.id);
+ const scoped=["hr_client_services","hr_client_tasks","hr_client_documents","hr_document_signatures",
+  "hr_client_calendar_items","hr_client_requests","hr_client_employees","hr_client_uploads",
+  "hr_client_events","hr_support_tickets"];
+ scoped.forEach(name=>channel.on("postgres_changes",{
+  event:"*",schema:"public",table:name,filter:"client_id=eq."+client.id
+ },payload=>handleClientLiveChange(name,payload)));
+ channel.on("postgres_changes",{event:"INSERT",schema:"public",table:"hr_client_request_messages"},
+  payload=>handleClientLiveChange("hr_client_request_messages",payload));
+ channel.on("postgres_changes",{event:"INSERT",schema:"public",table:"hr_support_messages"},
+  payload=>handleClientLiveChange("hr_support_messages",payload));
+ ["INSERT","UPDATE"].forEach(op=>channel.on("postgres_changes",{
+  event:op,schema:"public",table:"hr_service_catalog"
+ },payload=>handleClientLiveChange("hr_service_catalog",payload)));
+ channel.on("postgres_changes",{event:"*",schema:"public",table:"hr_client_portal_users",filter:"user_id=eq."+user.id},
+  payload=>{
+   handleClientLiveChange("hr_client_portal_users",payload);
+   const row=payload.new||{};
+   if(payload.eventType==="UPDATE"&&row.status!=="active"){
+    toast("Your portal access changed. Please sign in again.",true);
+    setTimeout(()=>{void signout();},1200);
+   }
+  });
+ liveChannel=channel.subscribe(status=>{
+  if(status==="SUBSCRIBED")setClientLiveStatus("Live","is-live");
+  else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")setClientLiveStatus("Reconnecting","is-warning");
+  else if(status==="CLOSED")setClientLiveStatus("Offline","is-warning");
+ });
+}
+function stopClientLiveUpdates(){
+ clearTimeout(liveTimer);liveTimer=null;liveRefreshPending=false;
+ if(liveChannel&&supabase){void supabase.removeChannel(liveChannel);liveChannel=null;}
+}
+
 async function setup(){
  const r=await fetch("/api/config",{cache:"no-store"}),d=await r.json();
  if(!r.ok||!d.ok||!d.url||!d.publishableKey)throw new Error(d.error||"Client portal configuration is unavailable.");
@@ -90,6 +261,7 @@ async function enter(){
   $("#client-preview-banner").hidden=true;renderPreviewSelector();show("client-preview-view");return;
  }
  updateHeader();show("client-workspace");
+ startClientLiveUpdates();
  await render("overview");
 }
 async function login(e){
@@ -112,9 +284,9 @@ async function changePassword(e){
  catch(x){errorMessage("#client-password-error",x.message||"Password could not be changed.");}
  finally{if(b)b.disabled=false;}
 }
-async function signout(){await log("logout","session","client-portal",{client_id:client?.id,is_preview:profile?.is_preview===true});await supabase.auth.signOut();user=null;profile=null;client=null;clientLinks=[];previewClients=[];activeRequestId=null;activeTicketId=null;$("#client-preview-banner").hidden=true;$("#header-public-links").hidden=false;$("#header-user-actions").hidden=true;$("#client-login-form").reset();show("client-login-view");}
+async function signout(){stopClientLiveUpdates();await log("logout","session","client-portal",{client_id:client?.id,is_preview:profile?.is_preview===true});await supabase.auth.signOut();user=null;profile=null;client=null;clientLinks=[];previewClients=[];activeRequestId=null;activeTicketId=null;$("#client-preview-banner").hidden=true;$("#header-public-links").hidden=false;$("#header-user-actions").hidden=true;$("#client-login-form").reset();show("client-login-view");}
 async function list(table,order="created_at"){const r=await supabase.from(table).select("*").eq("client_id",client.id).order(order,{ascending:false}).limit(500);if(r.error)throw r.error;return r.data||[];}
-function setSection(v){activeView=v;const m=sectionMeta[v]||sectionMeta.overview;$("#client-section-title").textContent=m[0];$("#client-section-kicker").textContent=m[1];$("#client-section-description").textContent=m[2];$$("[data-client-view]").forEach(b=>b.classList.toggle("active",b.dataset.clientView===v));}
+function setSection(v){activeView=v;const m=sectionMeta[v]||sectionMeta.overview;$("#client-section-title").textContent=m[0];$("#client-section-kicker").textContent=m[1];$("#client-section-description").textContent=m[2];$("[data-client-view]").forEach(b=>b.classList.toggle("active",b.dataset.clientView===v));clearClientLiveSection(v);}
 function clientSkeleton() {
  return '<div class="vh-skeleton" aria-hidden="true"><div class="vh-skeleton-grid">' +
   '<div class="vh-skeleton-card"><div class="vh-skeleton-line short"></div><div class="vh-skeleton-line title"></div><div class="vh-skeleton-line medium"></div></div>' +
