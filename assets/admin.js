@@ -306,12 +306,13 @@ async function exactCount(table) {
 }
 async function renderOverview() {
   setHeading("Overview", "A clear view of the website administration and publishing workspace.", "ADMINISTRATION");
-  const [accountCount, contentSummary, mediaSummary] = await Promise.all([
+  // B2 media inventory can be slower than the admin overview. Render the fast
+  // Supabase/content summary first, then fill the media count when it arrives.
+  const [accountCount, contentSummary] = await Promise.all([
     exactCount("admin_users"),
-    storageRequest("content?summary=1"),
-    storageRequest("media?summary=1")
+    storageRequest("content?summary=1")
   ]);
-  const counts = [accountCount, contentSummary.count ?? 0, mediaSummary.count ?? 0];
+  const counts = [accountCount, contentSummary.count ?? 0, "…"];
   const canManage = ["superadmin", "admin"].includes(currentProfile.role);
   const stats = [
     ["Staff and client accounts", counts[0], "Provisioned portal users"],
@@ -322,7 +323,7 @@ async function renderOverview() {
   $("#view-content").innerHTML =
     '<div class="card-grid">' + stats.map(item =>
       '<article class="stat-card"><div class="stat-label">' + escapeHtml(item[0]) + '</div><div class="stat-value">' +
-      escapeHtml(item[1]) + '</div><div class="stat-note">' + escapeHtml(item[2]) + '</div></article>'
+      (item[0] === "Media assets" ? '<span data-media-count>' + escapeHtml(item[1]) + '</span>' : escapeHtml(item[1])) + '</div><div class="stat-note">' + escapeHtml(item[2]) + '</div></article>'
     ).join("") + '</div>' +
     '<div class="panel-grid">' +
       '<section class="panel-card"><div class="panel-title"><h3>Quick access</h3><span>Workspace shortcuts</span></div>' +
@@ -339,6 +340,13 @@ async function renderOverview() {
       '<div class="setting-row"><div><strong>Content publishing</strong><p>Saved records are drafts until publishing is integrated.</p></div>' + badge("draft first") + '</div>' +
       '</section></div>' +
     '<div class="inline-note"><strong>Storage note:</strong> User accounts, sign-in, roles and permissions remain in Supabase. Website content records and uploaded media files are stored in Backblaze B2. Publishing to the public website and social networks remains a separate integration.</div>';
+  void storageRequest("media?summary=1").then(mediaSummary => {
+    const counter = $("[data-media-count]");
+    if (counter) counter.textContent = String(mediaSummary.count ?? 0);
+  }).catch(() => {
+    const counter = $("[data-media-count]");
+    if (counter) counter.textContent = "—";
+  });
 }
 async function renderUsers() {
   setHeading("Users & access", "Create accounts, assign portal access, manage roles and reset passwords.", "ADMINISTRATION");
