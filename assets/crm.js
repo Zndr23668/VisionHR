@@ -350,7 +350,12 @@ const clientRequestTypes=[
 ];
 const clientRequestStatuses=["received","triaged","in_progress","waiting_on_client","completed","cancelled"];
 async function clientRequests(){
- const [items,clients]=await Promise.all([rows(table.requests,"created_at"),rows(table.clients,"legal_name",true)]);
+ const [requestResult,clients]=await Promise.all([
+  supabase.from(table.requests).select("id,client_id,request_number,request_type,subject,priority,status,employee_name,employee_email,requested_for_date,created_at").order("created_at",{ascending:false}).limit(500),
+  rows(table.clients,"legal_name",true)
+ ]);
+ if(requestResult.error)throw requestResult.error;
+ const items=requestResult.data||[];
  const cmap=new Map(clients.map(x=>[x.id,x]));
  const open=items.filter(x=>!["completed","cancelled"].includes(x.status)).length;
  $("#heading-actions").innerHTML='<button class="button" data-view-link="clients">Client database</button>';
