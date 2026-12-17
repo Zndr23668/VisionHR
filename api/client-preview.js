@@ -69,8 +69,18 @@ async function getOrCreatePreviewUser() {
   if (Array.isArray(existing) && existing.length > 0) {
     if (existing.length > 1) throw new Error("More than one preview account exists. Ask an administrator to review the client preview setup.");
     const account = existing[0];
-    if (account.role !== "client" || account.status !== "active") throw new Error("The client preview account is not configured as an active client user.");
-    return account;
+    // Reassert the least-privilege client identity every time preview starts.
+    await privilegedFetch("/auth/v1/admin/users/" + encodeURIComponent(account.id), "PUT", {
+      app_metadata: { role: "client" }
+    });
+    await privilegedFetch("/rest/v1/admin_users?id=eq." + encodeURIComponent(account.id), "PATCH", {
+      role: "client",
+      status: "active",
+      must_change_password: false,
+      crm_access: false,
+      is_preview: true
+    }, { Prefer: "return=minimal" });
+    return { ...account, role: "client", status: "active", is_preview: true };
   }
 
   const email = "client-preview@visionhr-demo.invalid";
