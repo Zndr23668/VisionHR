@@ -260,6 +260,14 @@ async function submitPasswordChange(event) {
 function setActiveNav(view) {
   $$(".nav-item").forEach(item => item.classList.toggle("active", item.dataset.view === view));
 }
+function adminSkeleton() {
+  return '<div class="vh-skeleton" aria-hidden="true">' +
+    '<div class="vh-skeleton-grid">' +
+      '<div class="vh-skeleton-card"><div class="vh-skeleton-line short"></div><div class="vh-skeleton-line title"></div><div class="vh-skeleton-line medium"></div></div>' +
+      '<div class="vh-skeleton-card"><div class="vh-skeleton-line short"></div><div class="vh-skeleton-line title"></div><div class="vh-skeleton-line medium"></div></div>' +
+      '<div class="vh-skeleton-card"><div class="vh-skeleton-line short"></div><div class="vh-skeleton-line title"></div><div class="vh-skeleton-line medium"></div></div>' +
+    '</div><div class="vh-skeleton-panel"><div class="vh-skeleton-line title"></div><div class="vh-skeleton-line long"></div><div class="vh-skeleton-line medium"></div><div class="vh-skeleton-line long"></div><div class="vh-skeleton-line short"></div></div></div>';
+}
 async function renderView(view) {
   currentView = view;
   setActiveNav(view);
@@ -271,6 +279,9 @@ async function renderView(view) {
   if (view === "media" && !["superadmin", "admin", "maintainer", "editor"].includes(currentProfile.role)) view = "overview";
   currentView = view;
   setActiveNav(view);
+  const content = $("#view-content");
+  content.setAttribute("aria-busy", "true");
+  content.innerHTML = adminSkeleton();
   try {
     if (view === "overview") return await renderOverview();
     if (view === "users") return await renderUsers();
@@ -283,7 +294,9 @@ async function renderView(view) {
     if (contentInfo[view]) return await renderContent(view);
     return await renderOverview();
   } catch (error) {
-    $("#view-content").innerHTML = '<div class="empty-card"><div class="empty-icon">!</div><h3>Could not load this section</h3><p>' + escapeHtml(error.message) + '</p><button class="button" data-retry-view="' + escapeHtml(view) + '">Try again</button></div>';
+    content.innerHTML = '<div class="empty-card"><div class="empty-icon">!</div><h3>Could not load this section</h3><p>' + escapeHtml(error.message) + '</p><button class="button" data-retry-view="' + escapeHtml(view) + '">Try again</button></div>';
+  } finally {
+    content.removeAttribute("aria-busy");
   }
 }
 async function exactCount(table) {
@@ -767,13 +780,13 @@ document.addEventListener("click", async event => {
   const nav = event.target.closest("[data-view]");
   if (nav) {
     const view = nav.dataset.view;
-    await logActivity("view_section", "admin_section", view, {}, "admin");
+    void logActivity("view_section", "admin_section", view, {}, "admin");
     await renderView(view);
     return;
   }
   const link = event.target.closest("[data-view-link]");
   if (link) {
-    await logActivity("view_section", "admin_section", link.dataset.viewLink, {}, "admin");
+    void logActivity("view_section", "admin_section", link.dataset.viewLink, {}, "admin");
     await renderView(link.dataset.viewLink);
     return;
   }
