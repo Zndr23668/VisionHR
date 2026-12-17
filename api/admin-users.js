@@ -118,14 +118,14 @@ export default {
         if (url.searchParams.get("portalClients") === "1") {
           if (!canManageCrm) return reply(403, { ok: false, error: "Client management access is required." });
           const users = await privilegedFetch(
-            "/rest/v1/admin_users?select=id,email,full_name,role,status,must_change_password&role=eq.client&status=eq.active&order=full_name.asc",
+            "/rest/v1/admin_users?select=id,email,full_name,role,status,must_change_password&role=eq.client&status=eq.active&is_preview=eq.false&order=full_name.asc",
             "GET"
           );
           return reply(200, { ok: true, users: users || [] });
         }
         if (!canManageUsers) return reply(403, { ok: false, error: "Administrator access is required." });
         const users = await privilegedFetch(
-          "/rest/v1/admin_users?select=id,email,full_name,role,status,must_change_password,crm_access,created_at,updated_at&order=created_at.desc",
+          "/rest/v1/admin_users?select=id,email,full_name,role,status,must_change_password,crm_access,created_at,updated_at&is_preview=eq.false&order=created_at.desc",
           "GET"
         );
         return reply(200, { ok: true, users: users || [] });
