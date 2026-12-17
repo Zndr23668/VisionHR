@@ -27,6 +27,7 @@ const meta = {
   detail:["Client workspace","Manage the service relationship and client portal.","CLIENT WORKSPACE"]
 };
 let supabase,currentUser,currentProfile,currentView="dashboard",activeClientId=null,clientTab="overview",activeTicketId=null,toastTimer;
+let liveChannel=null,liveTimer=null,liveUnread=0,liveNotices=[],liveRefreshPending=false;
 
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function initials(v){return String(v||"VH").trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase();}
@@ -36,8 +37,157 @@ function dtInput(v){if(!v)return "";const d=new Date(v);return Number.isNaN(d.ge
 function cash(v){return new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0}).format(Number(v||0));}
 function badge(v){const c=String(v||"unknown").toLowerCase().replace(/[^a-z0-9_-]/g,"-");return '<span class="pill '+c+'">'+esc(String(v||"unknown").replace(/_/g," "))+'</span>';}
 function toast(msg,error=false){const el=$("#toast");el.textContent=msg;el.classList.toggle("error",error);el.classList.add("visible");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("visible"),3800);}
+
+const crmLiveSections = {
+ hr_clients:"clients", hr_client_portal_users:"clients", hr_client_services:"services",
+ hr_client_tasks:"lifecycle", hr_client_documents:"documents", hr_document_signatures:"documents",
+ hr_client_calendar_items:"calendar", hr_client_requests:"requests",
+ hr_client_request_messages:"requests", hr_client_request_notes:"requests",
+ hr_client_employees:"employees", hr_client_uploads:"uploads", hr_client_events:"activity",
+ hr_support_tickets:"support", hr_support_messages:"support", hr_service_catalog:"services"
+};
+const crmLiveLabels = {
+ hr_clients:"client account", hr_client_portal_users:"portal access", hr_client_services:"HR service",
+ hr_client_tasks:"HR task", hr_client_documents:"document", hr_document_signatures:"document approval",
+ hr_client_calendar_items:"calendar item", hr_client_requests:"HR request",
+ hr_client_request_messages:"request message", hr_client_request_notes:"internal request note",
+ hr_client_employees:"employee record", hr_client_uploads:"client file",
+ hr_client_events:"client activity", hr_support_tickets:"support ticket",
+ hr_support_messages:"support message", hr_service_catalog:"service catalogue"
+};
+function mountCrmLiveTools(){
+ const host=$(".topbar-right");
+ if(!host||$("#vh-crm-live-tools"))return;
+ host.insertAdjacentHTML("beforeend",
+  '<div id="vh-crm-live-tools" class="vh-live-tools">'+
+   '<span id="vh-crm-live-status" class="vh-live-status is-connecting"><i></i><span>Connecting</span></span>'+
+   '<button id="vh-crm-live-toggle" class="vh-live-trigger" type="button" aria-label="Open live notifications" aria-expanded="false">'+
+    '<span aria-hidden="true">♧</span><b id="vh-crm-live-count" class="vh-live-count" hidden>0</b></button>'+
+  '</div>');
+ document.body.insertAdjacentHTML("beforeend",
+  '<aside id="vh-crm-live-panel" class="vh-live-panel" aria-label="Live activity" hidden>'+
+   '<div class="vh-live-panel-head"><div><strong>Live activity</strong><small id="vh-crm-live-caption">Client and HR operations updates</small></div>'+
+   '<button id="vh-crm-live-clear" type="button">Mark read</button></div>'+
+   '<div id="vh-crm-live-list" class="vh-live-list"><p class="vh-live-empty">Waiting for live activity…</p></div>'+
+   '<div class="vh-live-panel-foot"><span id="vh-crm-live-footnote">Dashboard updates sync automatically.</span>'+
+   '<button id="vh-crm-live-refresh" type="button" data-vh-live-refresh hidden>Refresh now</button></div>'+
+  '</aside>');
+ $("#vh-crm-live-toggle").addEventListener("click",e=>{
+  e.stopPropagation();const panel=$("#vh-crm-live-panel");
+  panel.hidden=!panel.hidden;$("#vh-crm-live-toggle").setAttribute("aria-expanded",String(!panel.hidden));
+ });
+ $("#vh-crm-live-clear").addEventListener("click",()=>{
+  liveUnread=0;renderCrmLivePanel();
+ });
+ $("#vh-crm-live-list").addEventListener("click",async e=>{
+  const item=e.target.closest("[data-live-open]");
+  if(item){$("#vh-crm-live-panel").hidden=true;await view(item.dataset.liveOpen);}
+ });
+ $("#vh-crm-live-refresh").addEventListener("click",async()=>{
+  $("#vh-crm-live-panel").hidden=true;liveRefreshPending=false;
+  await refreshCrmLiveView();
+ });
+ document.addEventListener("click",e=>{
+  if(!e.target.closest("#vh-crm-live-tools")&&!e.target.closest("#vh-crm-live-panel")){
+   const panel=$("#vh-crm-live-panel");if(panel)panel.hidden=true;
+   const button=$("#vh-crm-live-toggle");if(button)button.setAttribute("aria-expanded","false");
+  }
+ });
+}
+function setCrmLiveStatus(label,mode){
+ const el=$("#vh-crm-live-status");if(!el)return;
+ el.className="vh-live-status "+(mode||"");
+ const txt=el.querySelector("span");if(txt)txt.textContent=label;
+}
+function renderCrmLivePanel(){
+ const list=$("#vh-crm-live-list");if(!list)return;
+ list.innerHTML=liveNotices.length?liveNotices.map(n=>
+  '<button type="button" class="vh-live-item" data-live-open="'+esc(n.section)+'">'+
+   '<strong>'+esc(n.title)+'</strong><small>'+esc(n.detail)+' · '+esc(dt(n.at))+'</small></button>'
+ ).join(""):'<p class="vh-live-empty">No recent activity yet. New client requests, replies and changes will appear here.</p>';
+ const count=$("#vh-crm-live-count");
+ if(count){count.textContent=liveUnread>9?"9+":String(liveUnread);count.hidden=liveUnread===0;}
+ const clear=$("#vh-crm-live-clear");if(clear)clear.textContent=liveUnread?"Mark read":"Up to date";
+ const refresh=$("#vh-crm-live-refresh");if(refresh)refresh.hidden=!liveRefreshPending;
+ const foot=$("#vh-crm-live-footnote");if(foot)foot.textContent=liveRefreshPending?"A change is waiting while you finish editing.":"Dashboard updates sync automatically.";
+}
+function addCrmLiveNotice(title,detail,section){
+ liveNotices.unshift({title,detail,section,at:new Date().toISOString()});
+ liveNotices=liveNotices.slice(0,16);liveUnread++;renderCrmLivePanel();
+}
+function markCrmLiveSection(section){
+ const nav=$('[data-view="'+section+'"]');if(!nav)return;
+ nav.classList.add("vh-live-attention");
+ if(!nav.querySelector(".vh-live-dot"))nav.insertAdjacentHTML("beforeend",'<i class="vh-live-dot" aria-label="New activity"></i>');
+}
+function crmLiveOwnChange(row){
+ return ["actor_id","created_by","updated_by","uploaded_by","submitted_by","sender_id","reviewed_by","assigned_to"].some(k=>row&&row[k]&&currentUser&&row[k]===currentUser.id);
+}
+function crmLiveEditorOpen(){
+ const active=document.activeElement;
+ return !!($("#modal-root")&&$("#modal-root").childElementCount) ||
+  !!(active&&active.closest&&active.closest("#view-content form"));
+}
+function flashCrmLiveCards(){
+ const cards=$("#view-content .stat-card, #view-content .panel-card, #view-content .table-panel");
+ cards.slice(0,6).forEach(el=>{
+  el.classList.remove("vh-live-highlight");void el.offsetWidth;el.classList.add("vh-live-highlight");
+  setTimeout(()=>el.classList.remove("vh-live-highlight"),2300);
+ });
+}
+async function refreshCrmLiveView(){
+ if(!currentView)return;
+ liveRefreshPending=false;setCrmLiveStatus("Live","is-live");renderCrmLivePanel();
+ try{await view(currentView);flashCrmLiveCards();}
+ catch(e){console.warn("Live CRM view refresh failed",e);setCrmLiveStatus("Sync issue","is-warning");}
+}
+function queueCrmLiveRefresh(section,tableName,row){
+ const relevant=currentView==="dashboard"||currentView===section||
+  (currentView==="detail"&&(!row.client_id||row.client_id===activeClientId)&&
+   ["hr_client_requests","hr_client_request_messages","hr_client_request_notes","hr_support_tickets","hr_support_messages","hr_client_documents","hr_document_signatures","hr_client_tasks","hr_client_services","hr_client_employees","hr_client_calendar_items","hr_client_uploads","hr_client_events"].includes(tableName));
+ if(!relevant)return;
+ if(crmLiveEditorOpen()){
+  liveRefreshPending=true;setCrmLiveStatus("Update waiting","is-warning");renderCrmLivePanel();return;
+ }
+ clearTimeout(liveTimer);
+ liveTimer=setTimeout(()=>{void refreshCrmLiveView();},650);
+}
+function handleCrmLiveChange(tableName,payload){
+ const section=crmLiveSections[tableName];if(!section)return;
+ const row=payload.new||payload.old||{};
+ markCrmLiveSection(section);
+ const own=crmLiveOwnChange(row);
+ if(!own){
+  const verb=payload.eventType==="INSERT"?"New":payload.eventType==="DELETE"?"Removed":"Updated";
+  const label=crmLiveLabels[tableName]||"client record";
+  const detail=(row.subject||row.title||row.display_name||row.legal_name||row.file_name||"Client operations")+
+   (row.status?" · "+String(row.status).replace(/_/g," "):"");
+  addCrmLiveNotice(verb+" "+label,detail,section);
+  toast(verb+" "+label.toLowerCase()+".");
+ }
+ queueCrmLiveRefresh(section,tableName,row);
+}
+function startCrmLiveUpdates(){
+ if(!supabase||!currentUser||!currentProfile)return;
+ if(liveChannel){void supabase.removeChannel(liveChannel);liveChannel=null;}
+ mountCrmLiveTools();setCrmLiveStatus("Connecting","is-connecting");
+ const channel=supabase.channel("visionhr-crm-live-"+currentUser.id);
+ Object.values(table).forEach(name=>channel.on("postgres_changes",{
+  event:"*",schema:"public",table:name
+ },payload=>handleCrmLiveChange(name,payload)));
+ liveChannel=channel.subscribe(status=>{
+  if(status==="SUBSCRIBED")setCrmLiveStatus("Live","is-live");
+  else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")setCrmLiveStatus("Reconnecting","is-warning");
+  else if(status==="CLOSED")setCrmLiveStatus("Offline","is-warning");
+ });
+}
+function stopCrmLiveUpdates(){
+ clearTimeout(liveTimer);liveTimer=null;liveRefreshPending=false;
+ if(liveChannel&&supabase){void supabase.removeChannel(liveChannel);liveChannel=null;}
+}
+
 function showOnly(id){["loading-view","login-view","password-view","workspace-view"].forEach(x=>{const el=document.getElementById(x);if(el)el.hidden=x!==id;});}
-function heading(view){const m=meta[view]||meta.dashboard;$("#view-title").textContent=m[0];$("#view-description").textContent=m[1];$("#view-kicker").textContent=m[2];$("#current-section").textContent=m[0].toUpperCase();$$(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.view===view));$("#heading-actions").innerHTML="";}
+function heading(view){const m=meta[view]||meta.dashboard;$("#view-title").textContent=m[0];$("#view-description").textContent=m[1];$("#view-kicker").textContent=m[2];$("#current-section").textContent=m[0].toUpperCase();$(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.view===view));const active=$('.nav-item[data-view="'+view+'"]');if(active){active.classList.remove("vh-live-attention");active.querySelector(".vh-live-dot")?.remove();}$("#heading-actions").innerHTML="";}
 function f(label,name,value="",type="text",opts={}){return '<div class="form-field'+(opts.full?" full":"")+'"><label for="f-'+name+'">'+esc(label)+'</label><input id="f-'+name+'" name="'+name+'" type="'+type+'" value="'+esc(value)+'"'+(opts.required?" required":"")+(opts.placeholder?' placeholder="'+esc(opts.placeholder)+'"':'')+'></div>';}
 function ta(label,name,value="",full=true){return '<div class="form-field'+(full?" full":"")+'"><label for="f-'+name+'">'+esc(label)+'</label><textarea id="f-'+name+'" name="'+name+'">'+esc(value||"")+'</textarea></div>';}
 function sel(label,name,value,opts,full=false){return '<div class="form-field'+(full?" full":"")+'"><label for="f-'+name+'">'+esc(label)+'</label><select id="f-'+name+'" name="'+name+'">'+opts.map(o=>'<option value="'+esc(o.value)+'"'+(String(o.value)===String(value??"")?" selected":"")+'>'+esc(o.label)+'</option>').join("")+'</select></div>';}
@@ -60,7 +210,7 @@ async function loadProfile(){
 async function log(action,type,id,details={}){try{const s=(await supabase.auth.getSession()).data.session;if(!s?.access_token)return;await fetch("/api/activity",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+s.access_token,"x-visionhr-app":"crm"},body:JSON.stringify({action,entity_type:type,entity_id:String(id||""),details}),cache:"no-store"});}catch(e){console.warn("Client-management activity not recorded",e);}}
 async function login(e){e.preventDefault();const b=e.submitter,err=$("#login-error");err.hidden=true;if(b)b.disabled=true;try{const r=await supabase.auth.signInWithPassword({email:$("#login-email").value.trim().toLowerCase(),password:$("#login-password").value});if(r.error)throw r.error;await loadProfile();await log("login","session","client-management",{role:currentProfile.role});if(currentProfile.must_change_password){showOnly("password-view");return;}await enter();}catch(x){await supabase?.auth.signOut().catch(()=>{});err.textContent=x.message||"Sign-in failed.";err.hidden=false;}finally{if(b)b.disabled=false;}}
 async function changePassword(e){e.preventDefault();const p=$("#new-password").value,c=$("#confirm-password").value,err=$("#password-error");err.hidden=true;if(p.length<12||p!==c){err.textContent=p.length<12?"Use at least 12 characters.":"The passwords do not match.";err.hidden=false;return;}const b=e.submitter;if(b)b.disabled=true;try{await adminRequest("PATCH",{action:"change_my_password",password:p});await loadProfile();await enter();}catch(x){err.textContent=x.message||"Password change failed.";err.hidden=false;}finally{if(b)b.disabled=false;}}
-async function signout(){await log("logout","session","client-management",{});await supabase.auth.signOut();currentUser=null;currentProfile=null;showOnly("login-view");}
+async function signout(){stopCrmLiveUpdates();await log("logout","session","client-management",{});await supabase.auth.signOut();currentUser=null;currentProfile=null;showOnly("login-view");}
 async function rows(t,order="created_at",ascending=false){const r=await supabase.from(t).select("*").order(order,{ascending}).limit(1000);if(r.error)throw r.error;return r.data||[];}
 async function byClient(t,id,order="created_at"){let q=supabase.from(t).select("*").eq("client_id",id);if(t===table.portalUsers)q=q.neq("email","client-preview@visionhr-demo.invalid");const r=await q.order(order,{ascending:false}).limit(1000);if(r.error)throw r.error;return r.data||[];}
 async function event(clientId,eventType,title,description="",visible=false){const r=await supabase.from(table.events).insert({client_id:clientId,event_type:eventType,title,description,visible_to_client:visible,actor_id:currentUser.id});if(r.error)console.warn("Client event could not be saved",r.error.message);}
@@ -94,7 +244,7 @@ async function seedLifecycle(clientId,phase){
  const r=await supabase.from(table.tasks).insert(payload);if(r.error)throw r.error;
  await event(clientId,phase+"_started",phase==="offboarding"?"Offboarding checklist created":"Onboarding checklist created",list.length+" lifecycle tasks prepared.");
 }
-async function enter(){const name=currentProfile.full_name||currentUser.email;$("#sidebar-user-name").textContent=name;$("#sidebar-user-role").textContent=currentProfile.role==="superadmin"?"Superadmin":"Client management";$("#topbar-user-name").textContent=name;$("#user-avatar").textContent=initials(name);showOnly("workspace-view");await view("dashboard");}
+async function enter(){const name=currentProfile.full_name||currentUser.email;$("#sidebar-user-name").textContent=name;$("#sidebar-user-role").textContent=currentProfile.role==="superadmin"?"Superadmin":"Client management";$("#topbar-user-name").textContent=name;$("#user-avatar").textContent=initials(name);showOnly("workspace-view");startCrmLiveUpdates();await view("dashboard");}
 function crmSkeleton(){
  return '<div class="vh-skeleton" aria-hidden="true"><div class="vh-skeleton-grid">' +
   '<div class="vh-skeleton-card"><div class="vh-skeleton-line short"></div><div class="vh-skeleton-line title"></div><div class="vh-skeleton-line medium"></div></div>' +
