@@ -115,8 +115,16 @@ async function changePassword(e){
 async function signout(){await log("logout","session","client-portal",{client_id:client?.id,is_preview:profile?.is_preview===true});await supabase.auth.signOut();user=null;profile=null;client=null;clientLinks=[];previewClients=[];activeRequestId=null;activeTicketId=null;$("#client-preview-banner").hidden=true;$("#header-public-links").hidden=false;$("#header-user-actions").hidden=true;$("#client-login-form").reset();show("client-login-view");}
 async function list(table,order="created_at"){const r=await supabase.from(table).select("*").eq("client_id",client.id).order(order,{ascending:false}).limit(500);if(r.error)throw r.error;return r.data||[];}
 function setSection(v){activeView=v;const m=sectionMeta[v]||sectionMeta.overview;$("#client-section-title").textContent=m[0];$("#client-section-kicker").textContent=m[1];$("#client-section-description").textContent=m[2];$$("[data-client-view]").forEach(b=>b.classList.toggle("active",b.dataset.clientView===v));}
+function clientSkeleton() {
+ return '<div class="vh-skeleton" aria-hidden="true"><div class="vh-skeleton-grid">' +
+  '<div class="vh-skeleton-card"><div class="vh-skeleton-line short"></div><div class="vh-skeleton-line title"></div><div class="vh-skeleton-line medium"></div></div>' +
+  '<div class="vh-skeleton-card"><div class="vh-skeleton-line short"></div><div class="vh-skeleton-line title"></div><div class="vh-skeleton-line medium"></div></div>' +
+  '<div class="vh-skeleton-card"><div class="vh-skeleton-line short"></div><div class="vh-skeleton-line title"></div><div class="vh-skeleton-line medium"></div></div>' +
+  '<div class="vh-skeleton-card"><div class="vh-skeleton-line short"></div><div class="vh-skeleton-line title"></div><div class="vh-skeleton-line medium"></div></div>' +
+  '</div><div class="vh-skeleton-panel"><div class="vh-skeleton-line title"></div><div class="vh-skeleton-line long"></div><div class="vh-skeleton-line medium"></div><div class="vh-skeleton-line long"></div></div></div>';
+}
 async function render(v){
- setSection(v);const box=$("#client-view-content");box.innerHTML='<div class="client-loading">Loading…</div>';
+ setSection(v);const box=$("#client-view-content");box.setAttribute("aria-busy","true");box.innerHTML=clientSkeleton();
  try{
   if(v==="overview")await overview(box);
   else if(v==="company")await companyProfile(box);
@@ -129,21 +137,25 @@ async function render(v){
   else if(v==="support")await support(box);
   else if(v==="updates")await updates(box);
  }catch(e){box.innerHTML='<div class="client-content-card"><span class="empty-symbol">!</span><h2>Could not load this section</h2><p>'+esc(e.message||"Please try again.")+'</p><button class="primary-button" data-retry>Try again</button></div>';}
+ finally{box.removeAttribute("aria-busy");}
 }
 async function overview(box){
  const [sv,docs,tickets,tasks,events,catalogResult]=await Promise.all([
-  list("hr_client_services"),list("hr_client_documents"),list("hr_support_tickets","last_message_at"),
-  list("hr_client_tasks","due_date"),list("hr_client_events"),
-  supabase.from("hr_service_catalog").select("id,name,category").eq("is_active",true)
+  supabase.from("hr_client_services").select("service_id,status").eq("client_id",client.id).order("created_at",{ascending:false}).limit(50),
+  supabase.from("hr_client_documents").select("id,requires_signature,status").eq("client_id",client.id).order("created_at",{ascending:false}).limit(100),
+  supabase.from("hr_support_tickets").select("id,status").eq("client_id",client.id).order("last_message_at",{ascending:false}).limit(100),
+  supabase.from("hr_client_tasks").select("id,status,visible_to_client").eq("client_id",client.id).eq("visible_to_client",true).order("due_date",{ascending:true}).limit(100),
+  supabase.from("hr_client_events").select("title,description,created_at").eq("client_id",client.id).eq("visible_to_client",true).order("created_at",{ascending:false}).limit(5),
+  supabase.from("hr_service_catalog").select("id,name,category").eq("is_active",true).limit(100)
  ]);
  if(catalogResult.error)throw catalogResult.error;
  const serviceMap=new Map((catalogResult.data||[]).map(x=>[x.id,x]));
  const activeServices=sv.filter(x=>x.status==="active");
  const pending=docs.filter(x=>x.requires_signature&&["shared","viewed"].includes(x.status)).length;
  const open=tickets.filter(x=>!["resolved","closed"].includes(x.status)).length;
- const taskOpen=tasks.filter(x=>x.visible_to_client&&!["completed","cancelled"].includes(x.status)).length;
+ const taskOpen=tasks.filter(x=>!["completed","cancelled"].includes(x.status)).length;
  $("#pending-doc-count").textContent=String(pending);$("#open-ticket-count").textContent=String(open);
- const recent=events.filter(x=>x.visible_to_client).slice(0,5);
+ const recent=events;
  box.innerHTML='<div class="client-stats"><article><small>Active HR services</small><strong>'+activeServices.length+'</strong></article><article><small>Documents shared</small><strong>'+docs.filter(x=>x.status!=="draft"&&x.status!=="archived").length+'</strong></article><article><small>Needs your approval</small><strong>'+pending+'</strong></article><article><small>Open support requests</small><strong>'+open+'</strong></article></div>'+
  '<div class="client-panel-grid"><section class="client-panel"><div class="client-panel-head"><h3>Your HR services</h3><button data-client-view="services">View all →</button></div>'+(activeServices.length?'<div class="client-service-list">'+activeServices.slice(0,5).map(x=>{const service=serviceMap.get(x.service_id);return '<div><span>✓</span><strong>'+esc(service?.name||"HR service")+'</strong></div>';}).join("")+'</div>':'<p class="client-muted">Your service list will appear here when Visions HR assigns your plan.</p>')+'</section>'+
  '<section class="client-panel"><div class="client-panel-head"><h3>Action required</h3><button data-client-view="documents">Documents →</button></div>'+(pending?'<p class="client-action-note">'+pending+' document(s) need your review or signature.</p>':'<p class="client-muted">No pending document approvals.</p>')+(taskOpen?'<p class="client-action-note">'+taskOpen+' client task(s) or onboarding action(s) are open.</p>':'')+'</section></div>'+
