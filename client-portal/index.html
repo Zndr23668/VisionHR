@@ -88,16 +88,31 @@
       <div id="client-preview-banner" class="client-preview-banner" hidden><div><strong>Client-only preview session</strong><span>This is a separate client user account. Admin and staff CRM permissions are not active in this session.</span></div><button id="client-preview-exit" type="button">End preview</button></div>
       <div class="client-portal-layout">
         <nav class="client-side-nav" aria-label="Client portal sections">
-          <button class="active" data-client-view="overview">Overview</button>
-          <button data-client-view="company">Company profile</button>
-          <button data-client-view="people">Employee directory</button>
-          <button data-client-view="requests">HR requests <span id="open-request-count">0</span></button>
-          <button data-client-view="services">HR services</button>
-          <button data-client-view="calendar">HR calendar</button>
-          <button data-client-view="documents">Documents & approvals <span id="pending-doc-count">0</span></button>
-          <button data-client-view="uploads">Send files to HR</button>
-          <button data-client-view="support">Support inbox <span id="open-ticket-count">0</span></button>
-          <button data-client-view="updates">Tasks & updates</button>
+          <div class="client-nav-group">
+            <p class="client-nav-group-title">Home</p>
+            <div class="client-nav-items">
+              <button class="active" data-client-view="overview">Overview</button>
+              <button data-client-view="company">My company</button>
+            </div>
+          </div>
+          <div class="client-nav-group">
+            <p class="client-nav-group-title">People & HR</p>
+            <div class="client-nav-items">
+              <button data-client-view="people">Employees</button>
+              <button data-client-view="requests">Request HR help <span id="open-request-count">0</span></button>
+              <button data-client-view="services">Services</button>
+              <button data-client-view="calendar">Important dates</button>
+            </div>
+          </div>
+          <div class="client-nav-group">
+            <p class="client-nav-group-title">Files & support</p>
+            <div class="client-nav-items">
+              <button data-client-view="documents">Documents to review <span id="pending-doc-count">0</span></button>
+              <button data-client-view="uploads">Send a file</button>
+              <button data-client-view="support">Messages <span id="open-ticket-count">0</span></button>
+              <button data-client-view="updates">Tasks & updates</button>
+            </div>
+          </div>
         </nav>
         <div class="client-main">
           <div class="client-section-head"><div><p class="eyebrow" id="client-section-kicker">YOUR ACCOUNT</p><h2 id="client-section-title">Overview</h2><p id="client-section-description">Your HR service relationship at a glance.</p></div></div>
