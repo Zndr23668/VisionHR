@@ -508,11 +508,11 @@ document.addEventListener("change",e=>{
  if(e.target.matches("[data-client-filter]")){const v=e.target.value;$$("[data-client-row]").forEach(x=>x.hidden=!!v&&x.dataset.stage!==v);}
  if(e.target.matches("[data-phase-filter]")){$$("[data-phase]").forEach(x=>x.hidden=!!e.target.value&&x.dataset.phase!==e.target.value);}
  if(e.target.matches("[data-task-filter]")){$$("[data-task-status]").filter(x=>x.tagName==="TR").forEach(x=>x.hidden=!!e.target.value&&x.dataset.taskStatus!==e.target.value);}
- if(e.target.matches("[data-ticket-filter]")){$("[data-ticket-status]").filter(x=>x.tagName==="TR").forEach(x=>x.hidden=!!e.target.value&&x.dataset.ticketStatus!==e.target.value);}
- if(e.target.matches("[data-upload-filter]")){$("[data-upload-row]").forEach(x=>x.hidden=!!e.target.value&&x.dataset.review!==e.target.value);}
- if(e.target.matches("[data-client-request-filter]")){$("[data-client-request-row]").forEach(x=>x.hidden=!!e.target.value&&x.dataset.requestStatus!==e.target.value);}
- if(e.target.matches("[data-employee-filter]")){$("[data-employee-row]").forEach(x=>x.hidden=!!e.target.value&&x.dataset.employeeStatus!==e.target.value);}
- if(e.target.matches("[data-calendar-filter]")){$("[data-calendar-row]").forEach(x=>x.hidden=!!e.target.value&&x.dataset.calendarType!==e.target.value);}
+ if(e.target.matches("[data-ticket-filter]")){$$("[data-ticket-status]").filter(x=>x.tagName==="TR").forEach(x=>x.hidden=!!e.target.value&&x.dataset.ticketStatus!==e.target.value);}
+ if(e.target.matches("[data-upload-filter]")){$$("[data-upload-row]").forEach(x=>x.hidden=!!e.target.value&&x.dataset.review!==e.target.value);}
+ if(e.target.matches("[data-client-request-filter]")){$$("[data-client-request-row]").forEach(x=>x.hidden=!!e.target.value&&x.dataset.requestStatus!==e.target.value);}
+ if(e.target.matches("[data-employee-filter]")){$$("[data-employee-row]").forEach(x=>x.hidden=!!e.target.value&&x.dataset.employeeStatus!==e.target.value);}
+ if(e.target.matches("[data-calendar-filter]")){$$("[data-calendar-row]").forEach(x=>x.hidden=!!e.target.value&&x.dataset.calendarType!==e.target.value);}
 });
 document.addEventListener("input",e=>{
  if(!e.target.matches("[data-search]"))return;const q=e.target.value.toLowerCase().trim();
