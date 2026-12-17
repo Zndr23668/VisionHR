@@ -257,7 +257,7 @@ footer span{padding:0 6px;color:#c5bdcc}
 /* Fast, stable client portal loading skeletons */
 .vh-skeleton{display:grid;gap:13px;min-height:180px}
 .vh-skeleton-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-.vh-skeleton-card,.vh-skeleton-panel{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:17px;overflow:hidden}
+.vh-skeleton-card,.vh-skeleton-panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:17px;overflow:hidden}
 .vh-skeleton-card{height:104px}.vh-skeleton-panel{min-height:170px}
 .vh-skeleton-line{height:9px;border-radius:20px;background:linear-gradient(90deg,#f0edf4 20%,#faf9fc 45%,#f0edf4 70%);background-size:220% 100%;animation:vh-skeleton-shimmer 1.25s linear infinite;margin:9px 0}
 .vh-skeleton-line.short{width:35%}.vh-skeleton-line.medium{width:64%}.vh-skeleton-line.long{width:90%}.vh-skeleton-line.title{height:16px;width:46%;margin-bottom:18px}
