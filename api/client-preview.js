@@ -174,7 +174,7 @@ export default {
         contact_name: "VisionHR Client Preview",
         email: preview.email,
         contact_title: "Client preview user",
-        is_primary: true,
+        is_primary: false,
         status: "active",
         created_by: actor.user.id
       }, { Prefer: "resolution=merge-duplicates,return=minimal" });
