@@ -19,7 +19,7 @@
   var path = window.location.pathname.replace(/\/+/g, "/");
   if (path.charAt(path.length - 1) !== "/") path += "/";
   var config = pages[path];
-  if (!config) return;
+  if (!config || new URLSearchParams(window.location.search).has("vh_editor_preview")) return;
   fetch("/api/site-content?slug=" + encodeURIComponent(config[0]), { cache: "no-store" })
     .then(function (response) { return response.ok ? response.json() : null; })
     .then(function (data) {
