@@ -203,10 +203,16 @@ function stopClientLiveUpdates(){
 async function setup(){
  const r=await fetch("/api/config",{cache:"no-store"}),d=await r.json();
  if(!r.ok||!d.ok||!d.url||!d.publishableKey)throw new Error(d.error||"Client portal configuration is unavailable.");
- supabase=createClient(d.url,d.publishableKey,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:false}});
+ supabase=createClient(d.url,d.publishableKey,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:false,storageKey:"visionhr-client-portal-auth"}});
 }
 async function adminRequest(body){const s=(await supabase.auth.getSession()).data.session;if(!s?.access_token)throw new Error("Sign in again.");const r=await fetch("/api/admin-users",{method:"PATCH",headers:{"Content-Type":"application/json",Authorization:"Bearer "+s.access_token,"x-visionhr-app":"client_portal"},body:JSON.stringify(body)});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||"The request could not be completed.");return d;}
 async function log(action,type,id,details={}){try{const s=(await supabase.auth.getSession()).data.session;if(!s?.access_token)return;await fetch("/api/activity",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+s.access_token,"x-visionhr-app":"client_portal"},body:JSON.stringify({action,entity_type:type,entity_id:String(id||""),details}),cache:"no-store"});}catch(e){console.warn("Client activity could not be logged",e);}}
+async function assertClientSession(){
+ const current=await supabase.auth.getUser();
+ if(current.error||!current.data.user)throw new Error("Your Client Portal sign-in has expired. Sign in again.");
+ if(!user||current.data.user.id!==user.id)throw new Error("Your Client Portal session changed before the message was sent. Please sign out and sign in to the Client Portal again.");
+ return current.data.user;
+}
 async function loadProfile(){
  const auth=await supabase.auth.getUser();if(auth.error||!auth.data.user)throw new Error("Your session has expired. Sign in again.");user=auth.data.user;
  const r=await supabase.from("admin_users").select("id,email,full_name,role,status,must_change_password,is_preview").eq("id",user.id).single();
@@ -431,17 +437,19 @@ async function newSupport(){
  $("#client-modal-root").innerHTML='<div class="client-modal-backdrop"><section class="client-modal"><header><div><p class="eyebrow">VISIONS HR SUPPORT</p><h2>Start a support request</h2></div><button data-client-modal-close>×</button></header><form id="new-support-form"><label>Subject</label><input name="subject" required placeholder="How can we help?"><label>What is this about?</label><select name="category"><option value="general">General HR question</option><option value="compliance">HR compliance</option><option value="employee_relations">Employee relations</option><option value="recruiting">Recruiting and hiring</option><option value="onboarding">Employee onboarding</option><option value="offboarding">Employee separation / offboarding</option><option value="policies">Policies and handbook</option><option value="payroll_benefits">Payroll or benefits coordination</option><option value="documents">Documents and approvals</option><option value="other">Other</option></select><label>Details</label><textarea name="body" required placeholder="Describe your question or request…"></textarea><div class="client-modal-actions"><button type="button" data-client-modal-close class="client-outline-button">Cancel</button><button type="submit" class="client-action-button">Send request</button></div></form></section></div>';
  $("#new-support-form").addEventListener("submit",async e=>{
   e.preventDefault();const b=e.submitter;if(b)b.disabled=true;try{
+   const sessionUser=await assertClientSession();
    const v=Object.fromEntries(new FormData(e.currentTarget).entries());
-   const t=await supabase.from("hr_support_tickets").insert({client_id:client.id,subject:v.subject,category:v.category,status:"new",priority:"normal",created_by:user.id}).select().single();if(t.error)throw t.error;
-   const m=await supabase.from("hr_support_messages").insert({ticket_id:t.data.id,sender_id:user.id,sender_name:profile.full_name||profile.email,body:v.body,is_internal:false});if(m.error)throw m.error;
+   const t=await supabase.from("hr_support_tickets").insert({client_id:client.id,subject:v.subject,category:v.category,status:"new",priority:"normal",created_by:sessionUser.id}).select().single();if(t.error)throw t.error;
+   const m=await supabase.from("hr_support_messages").insert({ticket_id:t.data.id,sender_id:sessionUser.id,sender_name:profile.full_name||profile.email,body:v.body,is_internal:false});if(m.error)throw m.error;
    await log("create_support_ticket","hr_support_ticket",t.data.id,{category:v.category});$("#client-modal-root").innerHTML="";activeTicketId=t.data.id;toast("Support request sent to your HR team.");await support($("#client-view-content"));
   }catch(x){toast(x.message||"Could not create support request.",true);if(b)b.disabled=false;}
  });
 }
 async function replyToTicket(e){
  e.preventDefault();const b=e.submitter;if(b)b.disabled=true;try{
+  const sessionUser=await assertClientSession();
   const body=new FormData(e.currentTarget).get("body");
-  const r=await supabase.from("hr_support_messages").insert({ticket_id:activeTicketId,sender_id:user.id,sender_name:profile.full_name||profile.email,body,is_internal:false});if(r.error)throw r.error;
+  const r=await supabase.from("hr_support_messages").insert({ticket_id:activeTicketId,sender_id:sessionUser.id,sender_name:profile.full_name||profile.email,body,is_internal:false});if(r.error)throw r.error;
   await log("reply_support_ticket","hr_support_ticket",activeTicketId,{});
   toast("Message sent.");await support($("#client-view-content"));
  }catch(x){toast(x.message||"Message could not be sent.",true);if(b)b.disabled=false;}
@@ -491,10 +499,11 @@ function openRequestForm(prefillType="general"){
 async function submitClientRequest(e){
  e.preventDefault();const b=e.submitter;if(b)b.disabled=true;
  try{
+  const sessionUser=await assertClientSession();
   const v=Object.fromEntries(new FormData(e.currentTarget).entries());
-  const row={client_id:client.id,request_type:v.request_type,subject:v.subject.trim(),description:v.description.trim(),priority:v.priority,requested_for_date:v.requested_for_date||null,employee_name:v.employee_name.trim(),employee_email:v.employee_email.trim(),payload:{department:v.department,job_title:v.job_title,work_location:v.work_location,manager_contact:v.manager_contact},submitted_by:user.id};
+  const row={client_id:client.id,request_type:v.request_type,subject:v.subject.trim(),description:v.description.trim(),priority:v.priority,requested_for_date:v.requested_for_date||null,employee_name:v.employee_name.trim(),employee_email:v.employee_email.trim(),payload:{department:v.department,job_title:v.job_title,work_location:v.work_location,manager_contact:v.manager_contact},submitted_by:sessionUser.id};
   const saved=await supabase.from("hr_client_requests").insert(row).select("id,request_number").single();if(saved.error)throw saved.error;
-  const initialMessage=await supabase.from("hr_client_request_messages").insert({request_id:saved.data.id,sender_id:user.id,sender_name:profile.full_name||"Client contact",body:v.description.trim()});
+  const initialMessage=await supabase.from("hr_client_request_messages").insert({request_id:saved.data.id,sender_id:sessionUser.id,sender_name:profile.full_name||"Client contact",body:v.description.trim()});
   if(initialMessage.error)console.warn("Initial request message could not be added",initialMessage.error.message);
   await log("submit_hr_request","hr_client_request",saved.data.id,{request_type:v.request_type,request_number:saved.data.request_number});
   $("#client-modal-root").innerHTML="";activeRequestId=saved.data.id;toast("HR request submitted. Your request number is #"+saved.data.request_number+".");await requests($("#client-view-content"));
@@ -503,8 +512,9 @@ async function submitClientRequest(e){
 async function replyToClientRequest(e){
  e.preventDefault();const b=e.submitter;if(b)b.disabled=true;
  try{
+  const sessionUser=await assertClientSession();
   const body=new FormData(e.currentTarget).get("body").trim();if(!body)throw new Error("Enter a message first.");
-  const r=await supabase.from("hr_client_request_messages").insert({request_id:activeRequestId,sender_id:user.id,sender_name:profile.full_name||"Client contact",body});
+  const r=await supabase.from("hr_client_request_messages").insert({request_id:activeRequestId,sender_id:sessionUser.id,sender_name:profile.full_name||"Client contact",body});
   if(r.error)throw r.error;await log("reply_hr_request","hr_client_request",activeRequestId,{});
   toast("Update sent to your HR team.");await requests($("#client-view-content"));
  }catch(x){toast(x.message||"Your update could not be sent.",true);if(b)b.disabled=false;}
