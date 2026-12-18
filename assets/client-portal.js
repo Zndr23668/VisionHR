@@ -319,8 +319,15 @@ async function render(v){
  }catch(e){box.innerHTML='<div class="client-content-card"><span class="empty-symbol">!</span><h2>Could not load this section</h2><p>'+esc(e.message||"Please try again.")+'</p><button class="primary-button" data-retry>Try again</button></div>';}
  finally{box.removeAttribute("aria-busy");}
 }
+function responseRows(result, label) {
+ if(!result)throw new Error(label+" could not be loaded. Please refresh and try again.");
+ if(result.error)throw result.error;
+ if(Array.isArray(result.data))return result.data;
+ if(result.data==null)return [];
+ throw new Error(label+" returned an unexpected response. Please contact Visions HR.");
+}
 async function overview(box){
- const [sv,docs,tickets,tasks,events,catalogResult]=await Promise.all([
+ const [svResult,docsResult,ticketsResult,tasksResult,eventsResult,catalogResult]=await Promise.all([
   supabase.from("hr_client_services").select("service_id,status").eq("client_id",client.id).order("created_at",{ascending:false}).limit(50),
   supabase.from("hr_client_documents").select("id,requires_signature,status").eq("client_id",client.id).order("created_at",{ascending:false}).limit(100),
   supabase.from("hr_support_tickets").select("id,status").eq("client_id",client.id).order("last_message_at",{ascending:false}).limit(100),
@@ -328,13 +335,19 @@ async function overview(box){
   supabase.from("hr_client_events").select("title,description,created_at").eq("client_id",client.id).eq("visible_to_client",true).order("created_at",{ascending:false}).limit(5),
   supabase.from("hr_service_catalog").select("id,name,category").eq("is_active",true).limit(100)
  ]);
- if(catalogResult.error)throw catalogResult.error;
- const serviceMap=new Map((catalogResult.data||[]).map(x=>[x.id,x]));
+ const sv=responseRows(svResult,"Your HR services");
+ const docs=responseRows(docsResult,"Your documents");
+ const tickets=responseRows(ticketsResult,"Your support requests");
+ const tasks=responseRows(tasksResult,"Your HR tasks");
+ const events=responseRows(eventsResult,"Your latest updates");
+ const catalog=responseRows(catalogResult,"The HR service catalogue");
+ const serviceMap=new Map(catalog.map(x=>[x.id,x]));
  const activeServices=sv.filter(x=>x.status==="active");
  const pending=docs.filter(x=>x.requires_signature&&["shared","viewed"].includes(x.status)).length;
  const open=tickets.filter(x=>!["resolved","closed"].includes(x.status)).length;
  const taskOpen=tasks.filter(x=>!["completed","cancelled"].includes(x.status)).length;
  $("#pending-doc-count").textContent=String(pending);$("#open-ticket-count").textContent=String(open);
+ $("#open-request-count").textContent=String(tickets.filter(x=>!["resolved","closed"].includes(x.status)).length);
  const recent=events;
  box.innerHTML='<div class="client-stats"><article><small>Active HR services</small><strong>'+activeServices.length+'</strong></article><article><small>Documents shared</small><strong>'+docs.filter(x=>x.status!=="draft"&&x.status!=="archived").length+'</strong></article><article><small>Needs your approval</small><strong>'+pending+'</strong></article><article><small>Open support requests</small><strong>'+open+'</strong></article></div>'+
  '<div class="client-panel-grid"><section class="client-panel"><div class="client-panel-head"><h3>Your HR services</h3><button data-client-view="services">View all →</button></div>'+(activeServices.length?'<div class="client-service-list">'+activeServices.slice(0,5).map(x=>{const service=serviceMap.get(x.service_id);return '<div><span>✓</span><strong>'+esc(service?.name||"HR service")+'</strong></div>';}).join("")+'</div>':'<p class="client-muted">Your service list will appear here when Visions HR assigns your plan.</p>')+'</section>'+
