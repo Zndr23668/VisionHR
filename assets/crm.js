@@ -202,7 +202,7 @@ function options(items,selected,label=x=>x){return items.map(x=>({value:x,label:
 async function config(){
  const r=await fetch("/api/config",{cache:"no-store"}),d=await r.json();
  if(!r.ok||!d.ok||!d.url||!d.publishableKey)throw new Error(d.error||"VisionHR authentication is not configured.");
- supabase=createClient(d.url,d.publishableKey,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:false}});
+ supabase=createClient(d.url,d.publishableKey,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:false,storageKey:"visionhr-crm-auth"}});
 }
 async function checkSetup(){const r=await fetch("/api/bootstrap",{cache:"no-store"}),d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||"Admin setup could not be verified.");if(d.setupRequired)throw new Error("Complete the first Superadmin setup in the Admin Console before using client management.");}
 async function adminRequest(method,body,query=""){const s=(await supabase.auth.getSession()).data.session;if(!s?.access_token)throw new Error("Your session has expired.");const r=await fetch("/api/admin-users"+query,{method,headers:{"Content-Type":"application/json",Authorization:"Bearer "+s.access_token,"x-visionhr-app":"crm"},body:body===undefined?undefined:JSON.stringify(body),cache:"no-store"});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||"The request could not be completed.");return d;}
