@@ -1,5 +1,12 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/+esm";
-const $=s=>document.querySelector(s),$$=s=>Array.from(document.querySelectorAll(s));
+const $=s=>document.querySelector(s),$=s=>Array.from(document.querySelectorAll(s));
+function each(items, callback) {
+  let list = [];
+  if (Array.isArray(items)) list = items;
+  else if (items && typeof Symbol !== "undefined" && items[Symbol.iterator]) list = Array.from(items);
+  else if (items && typeof items === "object") list = Object.values(items);
+  for (let index = 0; index < list.length; index += 1) callback(list[index], index, list);
+}
 const bucket="visionhr-client-files";
 let supabase,user,profile,client,clientLinks=[],previewClients=[],activeView="overview",activeTicketId=null,activeRequestId=null,toastTimer;
 let liveChannel=null,liveTimer=null,liveUnread=0,liveNotices=[],liveRefreshPending=false;
@@ -19,7 +26,7 @@ function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&l
 function date(v){if(!v)return "—";const d=new Date(v);return Number.isNaN(d.getTime())?"—":d.toLocaleDateString(undefined,{year:"numeric",month:"short",day:"numeric"});}
 function dt(v){if(!v)return "—";const d=new Date(v);return Number.isNaN(d.getTime())?"—":d.toLocaleString(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});}
 function badge(v){const c=String(v||"unknown").toLowerCase().replace(/[^a-z0-9_-]/g,"-");return '<span class="client-pill '+c+'">'+esc(String(v||"unknown").replace(/_/g," "))+'</span>';}
-function show(id){["client-login-view","client-preview-view","client-workspace","client-password-view"].forEach(n=>{const el=document.getElementById(n);if(el)el.hidden=n!==id;});}
+function show(id){each(["client-login-view","client-preview-view","client-workspace","client-password-view"],n=>{const el=document.getElementById(n);if(el)el.hidden=n!==id;});}
 function errorMessage(selector,msg){const el=$(selector);if(el){el.textContent=msg;el.hidden=!msg;}}
 function toast(msg,error=false){const el=$("#client-toast");el.textContent=msg;el.classList.toggle("error",error);el.classList.add("visible");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("visible"),3600);}
 
@@ -120,7 +127,7 @@ function clientLiveEditorOpen(){
 }
 function flashClientLiveCards(){
  const cards=$$("#client-view-content .client-stats article, #client-view-content .client-panel");
- cards.slice(0,5).forEach(el=>{
+ each(cards.slice(0,5),el=>{
   el.classList.remove("vh-live-highlight");void el.offsetWidth;el.classList.add("vh-live-highlight");
   setTimeout(()=>el.classList.remove("vh-live-highlight"),2300);
  });
@@ -162,14 +169,14 @@ function startClientLiveUpdates(){
  const scoped=["hr_client_services","hr_client_tasks","hr_client_documents","hr_document_signatures",
   "hr_client_calendar_items","hr_client_requests","hr_client_employees","hr_client_uploads",
   "hr_client_events","hr_support_tickets"];
- scoped.forEach(name=>channel.on("postgres_changes",{
+ each(scoped,name=>channel.on("postgres_changes",{
   event:"*",schema:"public",table:name,filter:"client_id=eq."+client.id
  },payload=>handleClientLiveChange(name,payload)));
  channel.on("postgres_changes",{event:"INSERT",schema:"public",table:"hr_client_request_messages"},
   payload=>handleClientLiveChange("hr_client_request_messages",payload));
  channel.on("postgres_changes",{event:"INSERT",schema:"public",table:"hr_support_messages"},
   payload=>handleClientLiveChange("hr_support_messages",payload));
- ["INSERT","UPDATE"].forEach(op=>channel.on("postgres_changes",{
+ each(["INSERT","UPDATE"],op=>channel.on("postgres_changes",{
   event:op,schema:"public",table:"hr_service_catalog"
  },payload=>handleClientLiveChange("hr_service_catalog",payload)));
  channel.on("postgres_changes",{event:"*",schema:"public",table:"hr_client_portal_users",filter:"user_id=eq."+user.id},
@@ -286,7 +293,7 @@ async function changePassword(e){
 }
 async function signout(){stopClientLiveUpdates();await log("logout","session","client-portal",{client_id:client?.id,is_preview:profile?.is_preview===true});await supabase.auth.signOut();user=null;profile=null;client=null;clientLinks=[];previewClients=[];activeRequestId=null;activeTicketId=null;$("#client-preview-banner").hidden=true;$("#header-public-links").hidden=false;$("#header-user-actions").hidden=true;$("#client-login-form").reset();show("client-login-view");}
 async function list(table,order="created_at"){const r=await supabase.from(table).select("*").eq("client_id",client.id).order(order,{ascending:false}).limit(500);if(r.error)throw r.error;return r.data||[];}
-function setSection(v){activeView=v;const m=sectionMeta[v]||sectionMeta.overview;$("#client-section-title").textContent=m[0];$("#client-section-kicker").textContent=m[1];$("#client-section-description").textContent=m[2];$$("[data-client-view]").forEach(b=>b.classList.toggle("active",b.dataset.clientView===v));clearClientLiveSection(v);}
+function setSection(v){activeView=v;const m=sectionMeta[v]||sectionMeta.overview;$("#client-section-title").textContent=m[0];$("#client-section-kicker").textContent=m[1];$("#client-section-description").textContent=m[2];each($$("[data-client-view]"),b=>b.classList.toggle("active",b.dataset.clientView===v));clearClientLiveSection(v);}
 function clientSkeleton() {
  return '<div class="vh-skeleton" aria-hidden="true"><div class="vh-skeleton-grid">' +
   '<div class="vh-skeleton-card"><div class="vh-skeleton-line short"></div><div class="vh-skeleton-line title"></div><div class="vh-skeleton-line medium"></div></div>' +
@@ -441,7 +448,7 @@ async function people(box){
  const r=await supabase.from("hr_client_employees").select("id,employee_number,first_name,last_name,work_email,department,job_title,employment_type,employment_status,hire_date,separation_date,work_location,manager_name").eq("client_id",client.id).order("last_name",{ascending:true}).limit(500);
  if(r.error)throw r.error;const rows=r.data||[];
  box.innerHTML='<section class="client-panel"><div class="client-panel-head"><div><h3>Employee directory</h3><small>'+rows.length+' employee record(s) · '+rows.filter(x=>x.employment_status==="active").length+' active</small></div><button class="client-action-button small" data-new-request="new_hire">＋ Request new hire</button></div><input id="employee-directory-search" class="client-search" type="search" placeholder="Search name, department or job title"><div class="client-employee-list" id="client-employee-list">'+(rows.length?rows.map(x=>'<article data-employee-search="'+esc([x.first_name,x.last_name,x.employee_number,x.work_email,x.department,x.job_title].join(" ").toLowerCase())+'"><div class="client-employee-avatar">'+esc((x.first_name||"?").slice(0,1)+(x.last_name||"").slice(0,1))+'</div><div class="client-employee-info"><strong>'+esc(x.first_name+" "+x.last_name)+'</strong><small>'+esc(x.job_title||"Role not set")+' · '+esc(x.department||"Unassigned department")+'</small><small>'+esc(x.work_email||"No work email")+(x.employee_number?" · ID "+esc(x.employee_number):"")+'</small></div><div class="client-employee-status">'+badgeClient(x.employment_status)+'<small>'+esc(x.employment_type||"")+'</small></div></article>').join(""):'<div class="client-content-card compact"><span class="empty-symbol">♙</span><h2>No employee records yet</h2><p>Your Visions HR team will populate this directory as employee records are onboarded. Submit a new-hire request to get started.</p><button class="client-action-button" data-new-request="new_hire">Request a new hire</button></div>')+'</div><div class="client-form-actions"><button class="client-outline-button" data-new-request="employee_change">Request employee record change</button><button class="client-outline-button" data-new-request="offboarding">Start offboarding</button></div></section><p class="client-muted">This directory contains work-related records shared for HR service delivery. Sensitive personal identifiers and confidential employee case files are not displayed here.</p>';
- $("#employee-directory-search")?.addEventListener("input",e=>{$$("#client-employee-list [data-employee-search]").forEach(row=>{row.hidden=!row.dataset.employeeSearch.includes(e.target.value.trim().toLowerCase());});});
+ $("#employee-directory-search")?.addEventListener("input",e=>{$each($$("#client-employee-list [data-employee-search]"),row=>{row.hidden=!row.dataset.employeeSearch.includes(e.target.value.trim().toLowerCase());});});
 }
 const requestTypes=[
  ["new_hire","New hire / employee onboarding"],["offboarding","Employee separation / offboarding"],["employee_change","Employee data or job change"],
