@@ -36,6 +36,9 @@ let currentSession;
 let currentView = "overview";
 let activeContentType = "page";
 let editingContentId = null;
+let siteEditor = null;
+let siteAutosaveTimer = null;
+let siteAutosaving = false;
 let toastTimer;
 
 function showOnly(id) {
@@ -79,7 +82,7 @@ function setHeading(title, description, kicker) {
   $("#view-description").textContent = description || "";
   $("#view-kicker").textContent = kicker || "ADMINISTRATION";
   $("#current-section").textContent = kicker === "CONTENT MANAGEMENT" || kicker === "EDITORIAL" ||
-    kicker === "VIDEO CONTENT" || kicker === "SOCIAL CONTENT" || kicker === "MEDIA LIBRARY" ? "CONTENTS" : "ADMIN";
+    kicker === "VIDEO CONTENT" || kicker === "SOCIAL CONTENT" || kicker === "MEDIA LIBRARY" || kicker === "WEBSITE EDITOR" ? "CONTENTS" : "ADMIN";
   $("#heading-actions").innerHTML = "";
 }
 function initials(value) {
@@ -298,6 +301,7 @@ async function renderView(view) {
     if (view === "backups") return await renderBackups();
     if (view === "time-machine") return await renderTimeMachine();
     if (view === "media") return await renderMedia();
+    if (view === "pages") return await renderWebsitePages();
     if (contentInfo[view]) return await renderContent(view);
     return await renderOverview();
   } catch (error) {
@@ -573,6 +577,89 @@ async function restoreTimeMachine(key) {
     toast(error.message, true);
   }
 }
+async function renderWebsitePages(){
+ setHeading("Website editor","Edit Services, About and News pages. Changes remain private until you apply a saved version.","WEBSITE EDITOR");
+ const {pages=[]}=await storageRequest("site-editor");
+ const groups=["Services","About","News"];
+ $("#view-content").innerHTML=groups.map(group=>{
+  const rows=pages.filter(p=>p.category===group);
+  return '<section class="site-page-group"><div class="site-group-heading"><h3>'+escapeHtml(group)+'</h3><span>'+rows.length+' pages</span></div><div class="site-page-grid">'+rows.map(p=>'<article class="site-page-card"><div class="site-page-card-top"><span class="site-page-icon">'+(group==="Services"?"✳":group==="About"?"◉":"▤")+'</span><span class="site-state '+(p.live_revision?"live":p.updated_at?"draft":"neutral")+'">'+(p.live_revision?"Live":p.updated_at?"Draft saved":"Original")+'</span></div><h4>'+escapeHtml(p.title)+'</h4><p>'+escapeHtml(p.path)+'</p><div class="site-page-card-foot"><span>'+escapeHtml(p.version_count||0)+' saved versions</span><button class="button small primary" data-open-site-editor="'+escapeHtml(p.slug)+'">Edit page →</button></div></article>').join("")+'</div></section>';
+ }).join("");
+}
+async function openWebsitePageEditor(slug){
+ if(siteAutosaveTimer)clearTimeout(siteAutosaveTimer);
+ const data=await storageRequest("site-editor?slug="+encodeURIComponent(slug));
+ siteEditor={...data,slug,html:data.html||"",sourceMode:false};
+ drawWebsiteEditor();
+}
+function drawWebsiteEditor(){
+ const p=siteEditor.page,history=siteEditor.history||[],canApply=["superadmin","admin","maintainer"].includes(currentProfile.role);
+ setHeading(p.title,"Edit the page in its real layout. Save versions and apply only when ready.","WEBSITE EDITOR");
+ $("#heading-actions").innerHTML='<button class="button" id="site-back">← All pages</button><button class="button" id="site-version">Save version</button>'+(canApply?'<button class="button primary" id="site-apply">Apply to website ↗</button>':"");
+ const tools=[["bold","B"],["italic","I"],["underline","U"],["formatBlock","H2"],["formatBlock","H3"],["insertUnorderedList","• List"],["insertOrderedList","1. List"],["createLink","Link"],["insertImage","Image"],["undo","↶"],["redo","↷"]];
+ $("#view-content").innerHTML='<div class="site-editor-workspace"><section class="site-editor-main"><div class="site-editor-statusbar"><div><span class="site-editor-live-dot"></span><strong id="site-status">Loading editor…</strong><small id="site-status-note">Drafts stay private until applied.</small></div><div class="site-editor-status-actions"><button class="small-button" id="site-source">HTML source</button><a class="small-button" href="'+escapeHtml(p.path)+'" target="_blank" rel="noopener">Open page ↗</a></div></div><div class="site-editor-toolbar" id="site-toolbar">'+tools.map(x=>'<button class="site-tool-button" data-site-command="'+x[0]+'" data-site-value="'+x[1]+'">'+x[1]+'</button>').join("")+'</div><div class="site-editor-canvas"><div id="site-loading" class="site-editor-frame-loading"><span class="spinner"></span><strong>Loading website preview</strong></div><iframe id="site-frame" title="Editable page preview" src="'+escapeHtml(p.path)+'?vh_editor_preview=1"></iframe><textarea id="site-source-text" spellcheck="false" hidden></textarea></div><p class="site-editor-footnote">Click page text to edit. Select text to format. The original page layout and style are retained.</p></section><aside class="site-editor-side"><section class="site-side-panel"><div class="site-side-heading"><h3>Page settings</h3><span>SEO</span></div><label class="site-input-label">Editor label</label><input id="site-title" class="site-side-input" value="'+escapeHtml(siteEditor.title||p.title)+'"><label class="site-input-label">Browser title</label><input id="site-html-title" class="site-side-input" value="'+escapeHtml(siteEditor.html_title||p.title)+'"><label class="site-input-label">Meta description</label><textarea id="site-description" class="site-side-textarea" rows="4">'+escapeHtml(siteEditor.meta_description||"")+'</textarea><div class="site-publish-status"><span>Public status</span><strong>'+(siteEditor.live_revision?"Published revision":"Original page")+'</strong><small>'+(siteEditor.live_updated_at?"Applied "+escapeHtml(formatDate(siteEditor.live_updated_at)):"No edits applied yet")+'</small></div></section><section class="site-side-panel"><div class="site-side-heading"><h3>Version history</h3><span>'+history.length+' saved</span></div>'+(history.length?'<div class="site-history-list">'+history.map(v=>'<div class="site-history-item"><div class="site-history-main"><strong>v'+escapeHtml(v.version)+' · '+escapeHtml(v.title)+'</strong><small>'+escapeHtml(formatDate(v.created_at))+' · '+escapeHtml(v.created_by_name||"Admin")+'</small></div><button class="small-button" data-site-restore="'+escapeHtml(v.revision_id)+'">Restore</button></div>').join("")+'</div>':'<div class="site-history-empty">No versions saved. Save a version to create a restore point.</div>')+'</section><section class="site-side-panel site-apply-panel"><div class="site-side-heading"><h3>Publishing control</h3><span class="site-manual-pill">Manual</span></div><p>Saving a draft does not change the public website. Apply a saved version when approved.</p>'+(canApply?'<button class="button primary block" id="site-apply-side">Apply saved version</button>':'<small>Only administrators and maintainers can apply changes.</small>')+'</section></aside></div>';
+ $("#site-back").onclick=()=>{siteEditor=null;renderWebsitePages();};
+ $("#site-version").onclick=()=>saveWebsiteVersion().catch(e=>toast(e.message,true));
+ $("#site-apply")?.addEventListener("click",applyWebsiteChanges);
+ $("#site-apply-side")?.addEventListener("click",applyWebsiteChanges);
+ $("#site-source").onclick=toggleWebsiteSource;
+ ["#site-title","#site-html-title","#site-description"].forEach(sel=>$(sel).addEventListener("input",queueWebsiteAutosave));
+ $("#site-source-text").addEventListener("input",queueWebsiteAutosave);
+ each(all("[data-site-restore]"),b=>b.addEventListener("click",()=>restoreWebsiteVersion(b.dataset.siteRestore)));
+ each(all("[data-site-command]"),b=>b.addEventListener("click",()=>formatWebsiteSelection(b)));
+ $("#site-frame").addEventListener("load",()=>{
+  const frame=$("#site-frame");if(!siteEditor||!frame.contentDocument)return;
+  const sel=siteEditor.selector_class==="posts_container"?".posts_container":".post_content.entry-content";
+  const target=frame.contentDocument.querySelector(sel);
+  if(!target){$("#site-loading").innerHTML="<strong>Could not locate the editable page area.</strong>";return;}
+  target.innerHTML=siteEditor.html;target.contentEditable="true";target.spellcheck=true;target.style.outline="2px dashed #987bb655";target.style.outlineOffset="5px";
+  target.addEventListener("input",()=>{siteEditor.html=target.innerHTML;$("#site-status").textContent="Unsaved edits";$("#site-status-note").textContent="Saving privately…";queueWebsiteAutosave();});
+  target.addEventListener("click",e=>{const a=e.target.closest("a");if(a&&target.contains(a))e.preventDefault();});
+  siteEditor.target=target;siteEditor.doc=frame.contentDocument;$("#site-loading").hidden=true;$("#site-status").textContent="Editor ready";
+ });
+}
+function websiteEditorData(){
+ return {html:siteEditor.sourceMode?$("#site-source-text").value:(siteEditor.target?.innerHTML||siteEditor.html),title:$("#site-title").value||siteEditor.page.title,html_title:$("#site-html-title").value||siteEditor.page.title,meta_description:$("#site-description").value||""};
+}
+function queueWebsiteAutosave(){
+ if(!siteEditor)return;clearTimeout(siteAutosaveTimer);siteAutosaveTimer=setTimeout(()=>saveWebsiteDraft().catch(e=>{ $("#site-status").textContent="Save failed";toast(e.message,true);}),1300);
+}
+async function saveWebsiteDraft(){
+ if(!siteEditor||siteAutosaving)return;const data=websiteEditorData();if(!data.html||data.html.length<20)return;
+ siteAutosaving=true;try{const r=await storageRequest("site-editor?slug="+encodeURIComponent(siteEditor.slug),"POST",{action:"autosave",...data});siteEditor.html=data.html;$("#site-status").textContent="All changes saved";$("#site-status-note").textContent="Saved "+new Date(r.saved_at).toLocaleTimeString();}finally{siteAutosaving=false;}
+}
+async function flushWebsiteDraft(){clearTimeout(siteAutosaveTimer);siteAutosaveTimer=null;await saveWebsiteDraft();}
+async function saveWebsiteVersion(){
+ if(!siteEditor)return null;await flushWebsiteDraft();
+ const r=await storageRequest("site-editor?slug="+encodeURIComponent(siteEditor.slug),"POST",{action:"save_version",...websiteEditorData()});
+ const slug=siteEditor.slug;toast("Saved version v"+r.revision.version+". It remains a draft.");await openWebsitePageEditor(slug);return r.revision;
+}
+async function restoreWebsiteVersion(id){
+ if(!siteEditor||!confirm("Restore this version as a new draft? The live website will not change."))return;
+ const slug=siteEditor.slug;try{await flushWebsiteDraft();await storageRequest("site-editor?slug="+encodeURIComponent(slug),"POST",{action:"restore_version",revision_id:id});toast("Version restored as a new draft.");await openWebsitePageEditor(slug);}catch(e){toast(e.message,true);}
+}
+async function applyWebsiteChanges(){
+ if(!siteEditor||!["superadmin","admin","maintainer"].includes(currentProfile.role))return;
+ if(!confirm("Apply this saved version to the public website now? No Vercel code deployment will be triggered."))return;
+ const slug=siteEditor.slug;try{
+  await flushWebsiteDraft();
+  const v=await storageRequest("site-editor?slug="+encodeURIComponent(slug),"POST",{action:"save_version",...websiteEditorData()});
+  await storageRequest("site-editor?slug="+encodeURIComponent(slug),"POST",{action:"apply_revision",revision_id:v.revision.revision_id});
+  toast("Published website version "+v.revision.version+".");await openWebsitePageEditor(slug);
+ }catch(e){toast(e.message,true);}
+}
+function toggleWebsiteSource(){
+ if(!siteEditor)return;
+ if(!siteEditor.sourceMode){$("#site-source-text").value=websiteEditorData().html;$("#site-source-text").hidden=false;$("#site-frame").hidden=true;$("#site-toolbar").hidden=true;$("#site-source").textContent="Visual editor";siteEditor.sourceMode=true;}
+ else{siteEditor.html=$("#site-source-text").value;const sel=siteEditor.selector_class==="posts_container"?".posts_container":".post_content.entry-content";const target=siteEditor.doc?.querySelector(sel);if(target)target.innerHTML=siteEditor.html;$("#site-source-text").hidden=true;$("#site-frame").hidden=false;$("#site-toolbar").hidden=false;$("#site-source").textContent="HTML source";siteEditor.sourceMode=false;queueWebsiteAutosave();}
+}
+function formatWebsiteSelection(button){
+ if(!siteEditor?.doc||siteEditor.sourceMode)return;const cmd=button.dataset.siteCommand,label=button.dataset.siteValue;let value="";
+ if(cmd==="formatBlock")value=label.toLowerCase();
+ if(cmd==="createLink"){value=prompt("Enter link URL:","https://");if(!value)return;}
+ if(cmd==="insertImage"){value=prompt("Enter image URL:","https://");if(!value)return;}
+ try{siteEditor.doc.execCommand(cmd,false,value);siteEditor.target.focus();siteEditor.html=siteEditor.target.innerHTML;queueWebsiteAutosave();}catch(e){toast("Could not apply formatting.",true);}
+}
 async function renderContent(view) {
   const info = contentInfo[view];
   activeContentType = info.type;
@@ -792,6 +879,8 @@ document.addEventListener("change", async event => {
 });
 
 document.addEventListener("click", async event => {
+  const openSiteEditor = event.target.closest("[data-open-site-editor]");
+  if(openSiteEditor){try{await openWebsitePageEditor(openSiteEditor.dataset.openSiteEditor);}catch(error){toast(error.message,true);}return;}
   const nav = event.target.closest("[data-view]");
   if (nav) {
     const view = nav.dataset.view;
