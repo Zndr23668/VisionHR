@@ -90,7 +90,7 @@ async function loadConfig() {
   const data = await response.json();
   if (!response.ok || !data.ok) throw new Error(data.error || "Could not load the database settings.");
   supabase = createClient(data.url, data.publishableKey, {
-    auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: false }
+    auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: false, storageKey: "visionhr-admin-auth" }
   });
 }
 async function checkSetup() {
