@@ -1,7 +1,7 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/+esm";
 
 const $ = (selector, root = document) => root.querySelector(selector);
-const $ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+const all = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 function each(items, callback) {
   let list = [];
   if (Array.isArray(items)) list = items;
@@ -136,7 +136,7 @@ function crmLiveEditorOpen(){
   !!(active&&active.closest&&active.closest("#view-content form"));
 }
 function flashCrmLiveCards(){
- const cards=$$("#view-content .stat-card, #view-content .panel-card, #view-content .table-panel");
+ const cards=all("#view-content .stat-card, #view-content .panel-card, #view-content .table-panel");
  each(cards.slice(0,6),el=>{
   el.classList.remove("vh-live-highlight");void el.offsetWidth;el.classList.add("vh-live-highlight");
   setTimeout(()=>el.classList.remove("vh-live-highlight"),2300);
@@ -194,7 +194,7 @@ function stopCrmLiveUpdates(){
 }
 
 function showOnly(id){each(["loading-view","login-view","password-view","workspace-view"],x=>{const el=document.getElementById(x);if(el)el.hidden=x!==id;});}
-function heading(view){const m=meta[view]||meta.dashboard;$("#view-title").textContent=m[0];$("#view-description").textContent=m[1];$("#view-kicker").textContent=m[2];$("#current-section").textContent=m[0].toUpperCase();each($$(".nav-item"),x=>x.classList.toggle("active",x.dataset.view===view));const active=$('.nav-item[data-view="'+view+'"]');if(active){active.classList.remove("vh-live-attention");active.querySelector(".vh-live-dot")?.remove();}$("#heading-actions").innerHTML="";}
+function heading(view){const m=meta[view]||meta.dashboard;$("#view-title").textContent=m[0];$("#view-description").textContent=m[1];$("#view-kicker").textContent=m[2];$("#current-section").textContent=m[0].toUpperCase();each(all(".nav-item"),x=>x.classList.toggle("active",x.dataset.view===view));const active=$('.nav-item[data-view="'+view+'"]');if(active){active.classList.remove("vh-live-attention");active.querySelector(".vh-live-dot")?.remove();}$("#heading-actions").innerHTML="";}
 function f(label,name,value="",type="text",opts={}){return '<div class="form-field'+(opts.full?" full":"")+'"><label for="f-'+name+'">'+esc(label)+'</label><input id="f-'+name+'" name="'+name+'" type="'+type+'" value="'+esc(value)+'"'+(opts.required?" required":"")+(opts.placeholder?' placeholder="'+esc(opts.placeholder)+'"':'')+'></div>';}
 function ta(label,name,value="",full=true){return '<div class="form-field'+(full?" full":"")+'"><label for="f-'+name+'">'+esc(label)+'</label><textarea id="f-'+name+'" name="'+name+'">'+esc(value||"")+'</textarea></div>';}
 function sel(label,name,value,opts,full=false){return '<div class="form-field'+(full?" full":"")+'"><label for="f-'+name+'">'+esc(label)+'</label><select id="f-'+name+'" name="'+name+'">'+opts.map(o=>'<option value="'+esc(o.value)+'"'+(String(o.value)===String(value??"")?" selected":"")+'>'+esc(o.label)+'</option>').join("")+'</select></div>';}
@@ -485,7 +485,7 @@ async function ticketView(id){
  if(msgs.error)throw msgs.error;
  $("#modal-root").innerHTML='<div class="modal-backdrop"><section class="modal-card wide ticket-modal"><header class="modal-head"><div><p class="eyebrow">SUPPORT INBOX · #'+t.data.ticket_number+'</p><h2>'+esc(t.data.subject)+'</h2><p>'+esc(client.data?.display_name||client.data?.legal_name||"Client")+'</p></div><button class="icon-button" data-close-modal>×</button></header><div class="ticket-controls">'+sel("Status","status",t.data.status,["new","open","waiting_client","resolved","closed"].map(x=>({value:x,label:x.replace("_"," ")})))+sel("Priority","priority",t.data.priority,["low","normal","high","urgent"].map(x=>({value:x,label:x})))+'</div><div class="message-thread">'+(msgs.data||[]).map(x=>'<article class="message '+(x.is_internal?"internal":"")+'"><div><strong>'+esc(x.sender_name||"User")+'</strong><span>'+dt(x.created_at)+'</span>'+ (x.is_internal?badge("internal note"):"")+'</div><p>'+esc(x.body)+'</p></article>').join("")+'</div><form id="ticket-reply" class="ticket-reply"><textarea name="body" placeholder="Write a reply to the client…" required></textarea><label class="check-row"><input name="is_internal" type="checkbox"> Internal note (client will not see this)</label><div class="form-actions"><button class="button" type="button" data-close-modal>Close</button><button class="button primary" type="submit">Send reply</button></div></form></section></div>';
  $("#ticket-reply").addEventListener("submit",async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.currentTarget).entries());const internal=e.currentTarget.elements.is_internal.checked;const b=e.submitter;if(b)b.disabled=true;try{const r=await supabase.from(table.messages).insert({ticket_id:id,sender_id:currentUser.id,sender_name:currentProfile.full_name||currentUser.email,body:v.body,is_internal:internal});if(r.error)throw r.error;await supabase.from(table.tickets).update({status:internal?t.data.status:"waiting_client",updated_at:new Date().toISOString(),last_message_at:new Date().toISOString()}).eq("id",id);await log("reply_support_ticket","hr_support_ticket",id,{internal});toast(internal?"Internal note saved.":"Reply sent.");await ticketView(id);}catch(x){toast(x.message,true);if(b)b.disabled=false;}});
- each($$(".ticket-controls select"),select=>select.addEventListener("change",async e=>{const payload={updated_at:new Date().toISOString(),[e.target.name]:e.target.value};const u=await supabase.from(table.tickets).update(payload).eq("id",id);if(u.error)toast(u.error.message,true);else{toast("Ticket updated.");await ticketView(id);}}));
+ each(all(".ticket-controls select"),select=>select.addEventListener("change",async e=>{const payload={updated_at:new Date().toISOString(),[e.target.name]:e.target.value};const u=await supabase.from(table.tickets).update(payload).eq("id",id);if(u.error)toast(u.error.message,true);else{toast("Ticket updated.");await ticketView(id);}}));
 }
 async function createTicket(clientId){
  const clients=await supabase.from(table.clients).select("display_name,legal_name").eq("id",clientId).single();
@@ -684,18 +684,18 @@ document.addEventListener("click",async e=>{
  }catch(err){toast(err.message||"The action could not be completed.",true);}
 });
 document.addEventListener("change",e=>{
- if(e.target.matches("[data-client-filter]")){const v=e.target.value;each($$("[data-client-row]"),x=>x.hidden=!!v&&x.dataset.stage!==v);}
- if(e.target.matches("[data-phase-filter]")){each($$("[data-phase]"),x=>x.hidden=!!e.target.value&&x.dataset.phase!==e.target.value);}
- if(e.target.matches("[data-task-filter]")){each($$("[data-task-status]").filter(x=>x.tagName==="TR"),x=>x.hidden=!!e.target.value&&x.dataset.taskStatus!==e.target.value);}
- if(e.target.matches("[data-ticket-filter]")){each($$("[data-ticket-status]").filter(x=>x.tagName==="TR"),x=>x.hidden=!!e.target.value&&x.dataset.ticketStatus!==e.target.value);}
- if(e.target.matches("[data-upload-filter]")){each($$("[data-upload-row]"),x=>x.hidden=!!e.target.value&&x.dataset.review!==e.target.value);}
- if(e.target.matches("[data-client-request-filter]")){each($$("[data-client-request-row]"),x=>x.hidden=!!e.target.value&&x.dataset.requestStatus!==e.target.value);}
- if(e.target.matches("[data-employee-filter]")){each($$("[data-employee-row]"),x=>x.hidden=!!e.target.value&&x.dataset.employeeStatus!==e.target.value);}
- if(e.target.matches("[data-calendar-filter]")){each($$("[data-calendar-row]"),x=>x.hidden=!!e.target.value&&x.dataset.calendarType!==e.target.value);}
+ if(e.target.matches("[data-client-filter]")){const v=e.target.value;each(all("[data-client-row]"),x=>x.hidden=!!v&&x.dataset.stage!==v);}
+ if(e.target.matches("[data-phase-filter]")){each(all("[data-phase]"),x=>x.hidden=!!e.target.value&&x.dataset.phase!==e.target.value);}
+ if(e.target.matches("[data-task-filter]")){each(all("[data-task-status]").filter(x=>x.tagName==="TR"),x=>x.hidden=!!e.target.value&&x.dataset.taskStatus!==e.target.value);}
+ if(e.target.matches("[data-ticket-filter]")){each(all("[data-ticket-status]").filter(x=>x.tagName==="TR"),x=>x.hidden=!!e.target.value&&x.dataset.ticketStatus!==e.target.value);}
+ if(e.target.matches("[data-upload-filter]")){each(all("[data-upload-row]"),x=>x.hidden=!!e.target.value&&x.dataset.review!==e.target.value);}
+ if(e.target.matches("[data-client-request-filter]")){each(all("[data-client-request-row]"),x=>x.hidden=!!e.target.value&&x.dataset.requestStatus!==e.target.value);}
+ if(e.target.matches("[data-employee-filter]")){each(all("[data-employee-row]"),x=>x.hidden=!!e.target.value&&x.dataset.employeeStatus!==e.target.value);}
+ if(e.target.matches("[data-calendar-filter]")){each(all("[data-calendar-row]"),x=>x.hidden=!!e.target.value&&x.dataset.calendarType!==e.target.value);}
 });
 document.addEventListener("input",e=>{
  if(!e.target.matches("[data-search]"))return;const q=e.target.value.toLowerCase().trim();
- each($$("[data-client-row],[data-search-text]"),x=>{if(x.hasAttribute("data-client-row")||x.closest(".data-table"))x.hidden=!!q&&!String(x.dataset.searchText||"").includes(q);});
+ each(all("[data-client-row],[data-search-text]"),x=>{if(x.hasAttribute("data-client-row")||x.closest(".data-table"))x.hidden=!!q&&!String(x.dataset.searchText||"").includes(q);});
 });
 $("#login-form").addEventListener("submit",login);
 $("#password-form").addEventListener("submit",changePassword);
