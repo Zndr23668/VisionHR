@@ -1,7 +1,7 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/+esm";
 
 const $ = (selector, root = document) => root.querySelector(selector);
-const $ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+const all = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 function each(items, callback) {
   let list = [];
   if (Array.isArray(items)) list = items;
@@ -125,8 +125,8 @@ function setIdentity() {
   $("#topbar-user-name").textContent = name;
   $("#user-avatar").textContent = initials(name);
   const isSuperadmin = currentProfile.role === "superadmin";
-  each($$("[data-superadmin-only]"), item => { item.hidden = !isSuperadmin; });
-  each($$("[data-crm-only]"), item => { item.hidden = !(isSuperadmin || currentProfile.crm_access === true); });
+  each(all("[data-superadmin-only]"), item => { item.hidden = !isSuperadmin; });
+  each(all("[data-crm-only]"), item => { item.hidden = !(isSuperadmin || currentProfile.crm_access === true); });
 }
 async function enterWorkspace() {
   setIdentity();
@@ -265,7 +265,7 @@ async function submitPasswordChange(event) {
   }
 }
 function setActiveNav(view) {
-  each($$(".nav-item"), item => item.classList.toggle("active", item.dataset.view === view));
+  each(all(".nav-item"), item => item.classList.toggle("active", item.dataset.view === view));
 }
 function adminSkeleton() {
   return '<div class="vh-skeleton" aria-hidden="true">' +
@@ -456,7 +456,7 @@ async function renderIntegrations() {
         '<p>Reference: ' + escapeHtml(item.provider) + '</p>' +
         '<button class="small-button" data-integration-config="' + escapeHtml(item.provider) + '">Review status</button></div></article>';
     }).join("") + '</div>';
-  each($$("[data-integration-config]"), button => button.addEventListener("click", async () => {
+  each(all("[data-integration-config]"), button => button.addEventListener("click", async () => {
     const item = integrationChoices.find(x => x.provider === button.dataset.integrationConfig);
     if (!item) return;
     const result = await supabase.from("site_integrations").upsert({
@@ -590,11 +590,11 @@ async function renderContent(view) {
     '</section><div id="content-editor"></div>';
   $("#new-content-button")?.addEventListener("click", () => showContentEditor(null));
   $("#empty-new-content")?.addEventListener("click", () => showContentEditor(null));
-  each($$("[data-content-edit]"), button => button.addEventListener("click", () => {
+  each(all("[data-content-edit]"), button => button.addEventListener("click", () => {
     const row = rows.find(item => item.id === button.dataset.contentEdit);
     if (row) showContentEditor(row);
   }));
-  each($$("[data-content-delete]"), button => button.addEventListener("click", async () => {
+  each(all("[data-content-delete]"), button => button.addEventListener("click", async () => {
     if (!window.confirm("Delete this content record? This cannot be undone.")) return;
     try {
       await storageRequest("content?id=" + encodeURIComponent(button.dataset.contentDelete), "DELETE");
