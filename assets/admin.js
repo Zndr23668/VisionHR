@@ -1,7 +1,14 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/+esm";
 
 const $ = (selector, root = document) => root.querySelector(selector);
-const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+const $ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+function each(items, callback) {
+  let list = [];
+  if (Array.isArray(items)) list = items;
+  else if (items && typeof Symbol !== "undefined" && items[Symbol.iterator]) list = Array.from(items);
+  else if (items && typeof items === "object") list = Object.values(items);
+  for (let index = 0; index < list.length; index += 1) callback(list[index], index, list);
+}
 const viewIds = ["loading-view", "setup-view", "login-view", "password-view", "workspace-view"];
 const roleLabels = {
   superadmin: "Superadmin", admin: "Administrator", maintainer: "Maintainer",
@@ -32,7 +39,7 @@ let editingContentId = null;
 let toastTimer;
 
 function showOnly(id) {
-  viewIds.forEach(viewId => {
+  each(viewIds, viewId => {
     const element = document.getElementById(viewId);
     if (element) element.hidden = viewId !== id;
   });
@@ -118,8 +125,8 @@ function setIdentity() {
   $("#topbar-user-name").textContent = name;
   $("#user-avatar").textContent = initials(name);
   const isSuperadmin = currentProfile.role === "superadmin";
-  $$("[data-superadmin-only]").forEach(item => { item.hidden = !isSuperadmin; });
-  $$("[data-crm-only]").forEach(item => { item.hidden = !(isSuperadmin || currentProfile.crm_access === true); });
+  each($$("[data-superadmin-only]"), item => { item.hidden = !isSuperadmin; });
+  each($$("[data-crm-only]"), item => { item.hidden = !(isSuperadmin || currentProfile.crm_access === true); });
 }
 async function enterWorkspace() {
   setIdentity();
@@ -258,7 +265,7 @@ async function submitPasswordChange(event) {
   }
 }
 function setActiveNav(view) {
-  $$(".nav-item").forEach(item => item.classList.toggle("active", item.dataset.view === view));
+  each($$(".nav-item"), item => item.classList.toggle("active", item.dataset.view === view));
 }
 function adminSkeleton() {
   return '<div class="vh-skeleton" aria-hidden="true">' +
@@ -396,7 +403,7 @@ async function renderSettings() {
   const result = await supabase.from("admin_settings").select("key,value,description").in("key", ["site.general", "site.behavior"]);
   if (result.error) throw result.error;
   const map = {};
-  (result.data || []).forEach(row => map[row.key] = row.value || {});
+  each(result.data, row => map[row.key] = row.value || {});
   const general = map["site.general"] || {};
   const behavior = map["site.behavior"] || {};
   $("#view-content").innerHTML =
@@ -438,7 +445,7 @@ async function renderIntegrations() {
   const result = await supabase.from("site_integrations").select("*");
   if (result.error) throw result.error;
   const byProvider = {};
-  (result.data || []).forEach(row => byProvider[row.provider] = row);
+  each(result.data, row => byProvider[row.provider] = row);
   $("#view-content").innerHTML =
     '<div class="inline-note" style="margin:0 0 16px"><strong>Credential security:</strong> Do not paste private tokens or API secrets into this page. Server credentials belong in Vercel environment variables. Browser access must use publishable keys only.</div>' +
     '<div class="integration-grid">' + integrationChoices.map(item => {
@@ -449,7 +456,7 @@ async function renderIntegrations() {
         '<p>Reference: ' + escapeHtml(item.provider) + '</p>' +
         '<button class="small-button" data-integration-config="' + escapeHtml(item.provider) + '">Review status</button></div></article>';
     }).join("") + '</div>';
-  $$("[data-integration-config]").forEach(button => button.addEventListener("click", async () => {
+  each($$("[data-integration-config]"), button => button.addEventListener("click", async () => {
     const item = integrationChoices.find(x => x.provider === button.dataset.integrationConfig);
     if (!item) return;
     const result = await supabase.from("site_integrations").upsert({
@@ -583,11 +590,11 @@ async function renderContent(view) {
     '</section><div id="content-editor"></div>';
   $("#new-content-button")?.addEventListener("click", () => showContentEditor(null));
   $("#empty-new-content")?.addEventListener("click", () => showContentEditor(null));
-  $$("[data-content-edit]").forEach(button => button.addEventListener("click", () => {
+  each($$("[data-content-edit]"), button => button.addEventListener("click", () => {
     const row = rows.find(item => item.id === button.dataset.contentEdit);
     if (row) showContentEditor(row);
   }));
-  $$("[data-content-delete]").forEach(button => button.addEventListener("click", async () => {
+  each($$("[data-content-delete]"), button => button.addEventListener("click", async () => {
     if (!window.confirm("Delete this content record? This cannot be undone.")) return;
     try {
       await storageRequest("content?id=" + encodeURIComponent(button.dataset.contentDelete), "DELETE");
