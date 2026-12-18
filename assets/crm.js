@@ -129,7 +129,7 @@ function crmLiveEditorOpen(){
   !!(active&&active.closest&&active.closest("#view-content form"));
 }
 function flashCrmLiveCards(){
- const cards=$("#view-content .stat-card, #view-content .panel-card, #view-content .table-panel");
+ const cards=$$("#view-content .stat-card, #view-content .panel-card, #view-content .table-panel");
  cards.slice(0,6).forEach(el=>{
   el.classList.remove("vh-live-highlight");void el.offsetWidth;el.classList.add("vh-live-highlight");
   setTimeout(()=>el.classList.remove("vh-live-highlight"),2300);
@@ -187,7 +187,7 @@ function stopCrmLiveUpdates(){
 }
 
 function showOnly(id){["loading-view","login-view","password-view","workspace-view"].forEach(x=>{const el=document.getElementById(x);if(el)el.hidden=x!==id;});}
-function heading(view){const m=meta[view]||meta.dashboard;$("#view-title").textContent=m[0];$("#view-description").textContent=m[1];$("#view-kicker").textContent=m[2];$("#current-section").textContent=m[0].toUpperCase();$(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.view===view));const active=$('.nav-item[data-view="'+view+'"]');if(active){active.classList.remove("vh-live-attention");active.querySelector(".vh-live-dot")?.remove();}$("#heading-actions").innerHTML="";}
+function heading(view){const m=meta[view]||meta.dashboard;$("#view-title").textContent=m[0];$("#view-description").textContent=m[1];$("#view-kicker").textContent=m[2];$("#current-section").textContent=m[0].toUpperCase();$$(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.view===view));const active=$('.nav-item[data-view="'+view+'"]');if(active){active.classList.remove("vh-live-attention");active.querySelector(".vh-live-dot")?.remove();}$("#heading-actions").innerHTML="";}
 function f(label,name,value="",type="text",opts={}){return '<div class="form-field'+(opts.full?" full":"")+'"><label for="f-'+name+'">'+esc(label)+'</label><input id="f-'+name+'" name="'+name+'" type="'+type+'" value="'+esc(value)+'"'+(opts.required?" required":"")+(opts.placeholder?' placeholder="'+esc(opts.placeholder)+'"':'')+'></div>';}
 function ta(label,name,value="",full=true){return '<div class="form-field'+(full?" full":"")+'"><label for="f-'+name+'">'+esc(label)+'</label><textarea id="f-'+name+'" name="'+name+'">'+esc(value||"")+'</textarea></div>';}
 function sel(label,name,value,opts,full=false){return '<div class="form-field'+(full?" full":"")+'"><label for="f-'+name+'">'+esc(label)+'</label><select id="f-'+name+'" name="'+name+'">'+opts.map(o=>'<option value="'+esc(o.value)+'"'+(String(o.value)===String(value??"")?" selected":"")+'>'+esc(o.label)+'</option>').join("")+'</select></div>';}
