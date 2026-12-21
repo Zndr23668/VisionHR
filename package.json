@@ -6,6 +6,9 @@
   "engines": {
     "node": "24.x"
   },
+  "scripts": {
+    "preinstall": "node scripts/validate-build.mjs"
+  },
   "dependencies": {
     "postgres": "4.3.0",
     "@aws-sdk/client-s3": "3.1191.0",
