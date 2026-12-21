@@ -42,9 +42,6 @@
     },
     "api/analytics.js": {
       "maxDuration": 15
-    },
-    "api/cron/analytics-cleanup.js": {
-      "maxDuration": 30
     }
   },
   "crons": [
@@ -53,7 +50,7 @@
       "schedule": "0 18 * * *"
     },
     {
-      "path": "/api/cron/analytics-cleanup",
+      "path": "/api/analytics",
       "schedule": "15 18 * * *"
     }
   ],
