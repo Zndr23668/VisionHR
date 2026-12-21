@@ -34,6 +34,7 @@ let currentUser;
 let currentProfile;
 let currentSession;
 let currentView = "overview";
+let lastAnalyticsReport = null;
 let activeContentType = "page";
 let editingContentId = null;
 let siteEditor = null;
@@ -285,7 +286,7 @@ async function renderView(view) {
   const allowedSettings = ["superadmin", "admin", "maintainer"].includes(currentProfile.role);
   if (view === "users" && !allowedAdmin) view = "overview";
   if ((view === "settings" || view === "integrations") && !allowedSettings) view = "overview";
-  if (["audit", "backups", "time-machine"].includes(view) && currentProfile.role !== "superadmin") view = "overview";
+  if (["audit", "analytics", "backups", "time-machine"].includes(view) && currentProfile.role !== "superadmin") view = "overview";
   if (view === "media" && !["superadmin", "admin", "maintainer", "editor"].includes(currentProfile.role)) view = "overview";
   currentView = view;
   setActiveNav(view);
@@ -298,6 +299,7 @@ async function renderView(view) {
     if (view === "settings") return await renderSettings();
     if (view === "integrations") return await renderIntegrations();
     if (view === "audit") return await renderAudit();
+    if (view === "analytics") return await renderAnalytics();
     if (view === "backups") return await renderBackups();
     if (view === "time-machine") return await renderTimeMachine();
     if (view === "media") return await renderMedia();
@@ -310,6 +312,67 @@ async function renderView(view) {
     content.removeAttribute("aria-busy");
   }
 }
+
+function analyticsNumber(value) { return new Intl.NumberFormat().format(Number(value) || 0); }
+function analyticsDateLabel(value) {
+  const date = new Date(value + "T00:00:00+08:00");
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+async function renderAnalytics() {
+  setHeading("Website analytics", "Public traffic, referral sources, approximate visitor area and inquiry actions.", "WEBSITE ANALYTICS");
+  const range = document.querySelector("[data-analytics-range]")?.value || "30d";
+  const environment = document.querySelector("[data-analytics-environment]")?.value || "production";
+  const data = await storageRequest("analytics?range=" + encodeURIComponent(range) + "&environment=" + encodeURIComponent(environment));
+  const report = data.report || {}; lastAnalyticsReport = report;
+  const summary = report.summary || {}, daily = report.daily || [], topPages = report.top_pages || [];
+  const sources = report.sources || [], locations = report.locations || [], live = report.live || {};
+  const maxViews = Math.max(1, ...daily.map(item => Number(item.page_views) || 0));
+  const chart = daily.length ? '<div class="analytics-chart">' + daily.map(item => {
+    const height = Math.max(5, Math.round((Number(item.page_views || 0) / maxViews) * 100));
+    return '<div class="analytics-day"><div class="analytics-bar-wrap"><div class="analytics-bar" style="height:' + height + '%" title="' + analyticsNumber(item.page_views) + ' page views"></div></div><span>' + escapeHtml(analyticsDateLabel(item.day)) + '</span></div>';
+  }).join("") + '</div>' : '<div class="analytics-empty">No visits recorded yet. Tracking begins only after a visitor accepts optional analytics.</div>';
+  const pageRows = topPages.length ? topPages.map(item => '<tr><td><strong>' + escapeHtml(item.page_path) + '</strong></td><td>' + analyticsNumber(item.page_views) + '</td><td>' + analyticsNumber(item.unique_visitors) + '</td></tr>').join("") : '<tr><td colspan="3" class="analytics-muted">No page activity yet.</td></tr>';
+  const sourceRows = sources.length ? sources.map(item => '<tr><td><strong>' + escapeHtml(item.traffic_source) + '</strong></td><td>' + analyticsNumber(item.visits) + '</td></tr>').join("") : '<tr><td colspan="2" class="analytics-muted">No referral data yet.</td></tr>';
+  const locationRows = locations.length ? locations.map(item => {
+    const place = [item.city, item.country_region, item.country_code].filter(Boolean).join(", ");
+    return '<tr><td><strong>' + escapeHtml(place || "Approximate location unavailable") + '</strong></td><td>' + analyticsNumber(item.visitors) + '</td><td>' + analyticsNumber(item.page_views) + '</td></tr>';
+  }).join("") : '<tr><td colspan="3" class="analytics-muted">No location data yet.</td></tr>';
+  const visitorRows = (live.visitors || []).length ? live.visitors.map(item => {
+    const place = [item.city, item.country_region, item.country_code].filter(Boolean).join(", ") || "Location unavailable";
+    const seen = item.last_seen ? new Date(item.last_seen).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"}) : "—";
+    return '<tr><td><strong>' + escapeHtml(item.page_path) + '</strong><small>' + escapeHtml(item.traffic_source || "direct") + '</small></td><td>' + escapeHtml(place) + '</td><td>' + escapeHtml(item.device_type || "unknown") + '</td><td>' + escapeHtml(seen) + '</td></tr>';
+  }).join("") : '<tr><td colspan="4" class="analytics-muted">No active consenting visitors in the last five minutes.</td></tr>';
+  $("#view-content").innerHTML =
+    '<section class="analytics-toolbar"><div><label for="analytics-range">Reporting period</label><select id="analytics-range" data-analytics-range><option value="7d"' + (range==="7d"?" selected":"") + '>Last 7 days</option><option value="30d"' + (range==="30d"?" selected":"") + '>Last 30 days</option><option value="90d"' + (range==="90d"?" selected":"") + '>Last 90 days</option></select></div>' +
+    '<div><label for="analytics-environment">Website environment</label><select id="analytics-environment" data-analytics-environment><option value="production"' + (environment==="production"?" selected":"") + '>Production</option><option value="preview"' + (environment==="preview"?" selected":"") + '>Preview</option></select></div>' +
+    '<div class="analytics-actions"><button class="button" data-analytics-refresh type="button">Refresh</button><button class="button primary" data-analytics-export type="button">Export CSV</button></div></section>' +
+    '<div class="analytics-kpis">' +
+    '<article class="stat-card"><div class="stat-label">Page views</div><div class="stat-value">' + analyticsNumber(summary.page_views) + '</div><div class="stat-note">Consent-based public views</div></article>' +
+    '<article class="stat-card"><div class="stat-label">Unique visitors</div><div class="stat-value">' + analyticsNumber(summary.unique_visitors) + '</div><div class="stat-note">Random first-party IDs</div></article>' +
+    '<article class="stat-card"><div class="stat-label">Visits / sessions</div><div class="stat-value">' + analyticsNumber(summary.visits) + '</div><div class="stat-note">New browsing sessions</div></article>' +
+    '<article class="stat-card"><div class="stat-label">Active visitors</div><div class="stat-value">' + analyticsNumber(live.active_sessions) + '</div><div class="stat-note">Seen in the last five minutes</div></article></div>' +
+    '<section class="panel-card analytics-panel"><div class="panel-title"><h3>Traffic over time</h3><span>Page views · Manila time</span></div>' + chart + '</section>' +
+    '<div class="analytics-grid"><section class="table-panel"><div class="table-toolbar"><strong>Top pages</strong><span>Most viewed</span></div><table class="data-table"><thead><tr><th>Page</th><th>Views</th><th>Visitors</th></tr></thead><tbody>' + pageRows + '</tbody></table></section>' +
+    '<section class="table-panel"><div class="table-toolbar"><strong>Traffic sources</strong><span>Session origin</span></div><table class="data-table"><thead><tr><th>Source</th><th>Visits</th></tr></thead><tbody>' + sourceRows + '</tbody></table></section></div>' +
+    '<section class="table-panel analytics-table-gap"><div class="table-toolbar"><strong>Approximate visitor geography</strong><span>Country, region and city when available</span></div><table class="data-table"><thead><tr><th>Approximate area</th><th>Visitors</th><th>Views</th></tr></thead><tbody>' + locationRows + '</tbody></table></section>' +
+    '<section class="table-panel analytics-table-gap"><div class="table-toolbar"><strong>Live visitor activity</strong><span>' + analyticsNumber(live.active_sessions) + ' active sessions · five minutes</span></div><table class="data-table"><thead><tr><th>Current page / source</th><th>Approximate area</th><th>Device</th><th>Last activity</th></tr></thead><tbody>' + visitorRows + '</tbody></table></section>' +
+    '<div class="inline-note"><strong>Privacy:</strong> Only consenting visitors are measured. The report uses random visitor/session IDs and approximate hosting-provider location. It does not store names, emails, form contents, raw IP addresses or full browser fingerprints. Logged-in identities are not connected to this report.</div>' +
+    '<div class="analytics-muted analytics-footnote">Form events count submission attempts, not confirmed leads or successful deliveries.</div>';
+}
+function exportAnalyticsCsv() {
+  if (!lastAnalyticsReport) { toast("Load an analytics report before exporting.", true); return; }
+  const rows = [["section","date_or_name","page_or_location","metric","value"]];
+  (lastAnalyticsReport.daily || []).forEach(item => rows.push(["daily",item.day,"","page_views",item.page_views]));
+  (lastAnalyticsReport.top_pages || []).forEach(item => rows.push(["top_page","",item.page_path,"page_views",item.page_views]));
+  (lastAnalyticsReport.sources || []).forEach(item => rows.push(["source","",item.traffic_source,"visits",item.visits]));
+  (lastAnalyticsReport.locations || []).forEach(item => rows.push(["location","",[item.city,item.country_region,item.country_code].filter(Boolean).join(", "),"visitors",item.visitors]));
+  const csv = rows.map(row => row.map(value => '"' + String(value ?? "").replace(/"/g,'""') + '"').join(",")).join("\r\n");
+  const url = URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+  const link = document.createElement("a"); link.href = url;
+  link.download = "visionhr-analytics-" + new Date().toISOString().slice(0,10) + ".csv";
+  document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+}
+
 async function exactCount(table) {
   const result = await supabase.from(table).select("*", { count: "exact", head: true });
   if (result.error) return "—";
@@ -908,6 +971,13 @@ document.addEventListener("click", async event => {
   if (snapshotNow) await createTimeMachineSnapshot(snapshotNow);
   const restore = event.target.closest("[data-restore-snapshot]");
   if (restore) await restoreTimeMachine(restore.dataset.restoreSnapshot);
+  const refreshAnalytics = event.target.closest("[data-analytics-refresh]");
+  if (refreshAnalytics) await renderAnalytics();
+  const exportAnalytics = event.target.closest("[data-analytics-export]");
+  if (exportAnalytics) exportAnalyticsCsv();
+});
+document.addEventListener("change", event => {
+  if (event.target.matches("[data-analytics-range], [data-analytics-environment]")) void renderAnalytics();
 });
 $("#setup-form").addEventListener("submit", handleSetup);
 $("#login-form").addEventListener("submit", handleLogin);
