@@ -79,7 +79,7 @@
       referrer_host:source.host, device_type:device.device, browser:device.browser
     }, extras || {});
     try {
-      await fetch("/api/analytics", {
+      await fetch("/api/activity?module=analytics", {
         method:"POST", headers:{"Content-Type":"application/json"},
         body:JSON.stringify(payload), credentials:"same-origin", cache:"no-store", keepalive:true
       });
