@@ -39,12 +39,22 @@
     },
     "api/cron/time-machine.js": {
       "maxDuration": 60
+    },
+    "api/analytics.js": {
+      "maxDuration": 15
+    },
+    "api/cron/analytics-cleanup.js": {
+      "maxDuration": 30
     }
   },
   "crons": [
     {
       "path": "/api/cron/time-machine",
       "schedule": "0 18 * * *"
+    },
+    {
+      "path": "/api/cron/analytics-cleanup",
+      "schedule": "15 18 * * *"
     }
   ],
   "headers": [
