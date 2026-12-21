@@ -89,6 +89,24 @@ export default {
       }
     }
     if (request.method!=="GET") return jsonReply(405,{ok:false,error:"Method not allowed."});
+    const cronSecret = process.env.CRON_SECRET || "";
+    if (cronSecret && request.headers.get("authorization") === "Bearer " + cronSecret) {
+      const credentials = config();
+      if (!credentials.url || !credentials.key) return jsonReply(503, { ok: false, error: "Analytics cleanup is not configured." });
+      const cutoff = new Date(Date.now() - 180 * 86400000).toISOString();
+      const headers = { apikey: credentials.key, Prefer: "return=minimal" };
+      if (credentials.key.startsWith("eyJ")) headers.Authorization = "Bearer " + credentials.key;
+      try {
+        const response = await fetch(credentials.url + "/rest/v1/visionhr_analytics_events?created_at=lt." + encodeURIComponent(cutoff), {
+          method: "DELETE", headers, cache: "no-store"
+        });
+        if (!response.ok) throw new Error("Analytics retention cleanup failed.");
+        return jsonReply(200, { ok: true, cutoff });
+      } catch (error) {
+        console.error("VisionHR analytics retention cleanup failed:", error?.message || "unknown error");
+        return jsonReply(503, { ok: false, error: "Analytics cleanup failed." });
+      }
+    }
     try {
       const auth = await authenticateVisionHrRequest(request);
       if (!auth.actor) return auth.response;
