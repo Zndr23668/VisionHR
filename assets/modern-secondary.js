@@ -109,3 +109,25 @@
   }
   const year = document.querySelector('#modern-secondary-year'); if (year) year.textContent = String(new Date().getFullYear());
 })();
+
+/* Consent-based, first-party analytics loader on public information pages only. */
+(function attachVisionHRAnalytics() {
+  if (window.__visionhrAnalyticsLoaderAttached) return;
+  window.__visionhrAnalyticsLoaderAttached = true;
+  const allowed = new Set([
+    "/", "/about-us/", "/about/", "/accounting-tax-help/", "/ai-integration/",
+    "/blog-list/", "/blog-standard/", "/contact-us/", "/faqs/", "/get-a-quote/",
+    "/janet-giannetta/", "/new-reporting-pay-and-shift-cancellation-requirements-for-construction-workers/",
+    "/new-york-employers-must-document-receipt-of-sexual-harassment-policies/",
+    "/new-yorks-new-personnel-records-law-what-employers-need-to-know/",
+    "/new-yorks-trapped-at-work-act/", "/news/", "/our-services/", "/our-team/",
+    "/pricing/", "/privacy-policy/", "/service-plus/", "/startup-hr-consulting/",
+    "/top-5-pregnancy-accommodation-pitfalls-retailers-need-to-avoid-in-2026/", "/visionshr-2/"
+  ]);
+  const path = window.location.pathname.endsWith("/") ? window.location.pathname : window.location.pathname + "/";
+  if (!allowed.has(path)) return;
+  const script = document.createElement("script");
+  script.src = "/assets/analytics.js?v=20261221-1";
+  script.async = true;
+  document.head.appendChild(script);
+})();
