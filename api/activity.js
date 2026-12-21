@@ -1,4 +1,5 @@
 import { authenticateVisionHrRequest, jsonReply } from "./_lib/auth.js";
+import { handleAnalyticsRequest } from "./_lib/analytics.js";
 
 function supabaseConfig() {
   const url = String(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "").replace(/\/$/, "");
@@ -41,6 +42,11 @@ function requestContext(request) {
 
 export default {
   async fetch(request) {
+    const requestUrl = new URL(request.url);
+    const cronSecret = process.env.CRON_SECRET || "";
+    if (requestUrl.searchParams.get("module") === "analytics" || (cronSecret && request.headers.get("authorization") === "Bearer " + cronSecret)) {
+      return handleAnalyticsRequest(request);
+    }
     if (!["GET", "POST"].includes(request.method)) {
       return jsonReply(405, { ok: false, error: "Method not allowed." });
     }
