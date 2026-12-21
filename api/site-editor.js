@@ -43,8 +43,8 @@ const SAFE_EMBED_HOSTS = new Set([
 function decodeHtmlEntities(value) {
   return String(value ?? "")
     .replace(/&colon;/gi, ":")
-    .replace(/&tab;/gi, "\\t")
-    .replace(/&newline;/gi, "\\n")
+    .replace(/&tab;/gi, "\t")
+    .replace(/&newline;/gi, "\n")
     .replace(/&#(?:x([0-9a-f]{1,6})|([0-9]{1,7}));?/gi, (match, hex, decimal) => {
       const code = Number.parseInt(hex || decimal, hex ? 16 : 10);
       return Number.isFinite(code) && code > 0 && code <= 0x10ffff
@@ -55,7 +55,7 @@ function decodeHtmlEntities(value) {
 
 function normalizedUrl(value) {
   return decodeHtmlEntities(value)
-    .replace(/[\\u0000-\\u0020\\u007f-\\u00a0]+/g, "")
+    .replace(/[\u0000-\u0020\u007f-\u00a0]+/g, "")
     .toLowerCase();
 }
 
@@ -77,33 +77,33 @@ function isSafeEmbeddedFrame(tag) {
 function sanitizeHtml(value) {
   let html = String(value ?? "").slice(0, MAX_HTML_LENGTH);
   html = html
-    .replace(/<!--[\\s\\S]*?-->/g, "")
-    .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script\\s*>/gi, "")
-    .replace(/<(?:object|applet)\\b[^>]*>[\\s\\S]*?<\\/(?:object|applet)\\s*>/gi, "")
-    .replace(/<(?:embed|frame|frameset|base|meta|link)\\b[^>]*\\/?>/gi, "")
-    .replace(/<iframe\\b[^>]*>[\\s\\S]*?<\\/iframe\\s*>/gi, block => {
-      const openingTag = (block.match(/^<iframe\\b[^>]*>/i) || [])[0] || "";
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, "")
+    .replace(/<(?:object|applet)\b[^>]*>[\s\S]*?<\/(?:object|applet)\s*>/gi, "")
+    .replace(/<(?:embed|frame|frameset|base|meta|link)\b[^>]*\/?>/gi, "")
+    .replace(/<iframe\b[^>]*>[\s\S]*?<\/iframe\s*>/gi, block => {
+      const openingTag = (block.match(/^<iframe\b[^>]*>/i) || [])[0] || "";
       return openingTag && isSafeEmbeddedFrame(openingTag) ? block : "";
     })
-    .replace(/<iframe\\b[^>]*\\/?>/gi, tag => isSafeEmbeddedFrame(tag) ? tag : "")
-    .replace(/\\s+srcdoc\\s*=\\s*("[^"]*"|'[^']*'|[^\\s>]+)/gi, "")
-    .replace(/\\s+on[a-z][a-z0-9_-]*\\s*=\\s*("[^"]*"|'[^']*'|[^\\s>]+)/gi, "")
-    .replace(/(\\s+)(href|src|xlink:href|action|formaction|poster|cite|background)\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))/gi,
+    .replace(/<iframe\b[^>]*\/?>/gi, tag => isSafeEmbeddedFrame(tag) ? tag : "")
+    .replace(/\s+srcdoc\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+    .replace(/\s+on[a-z][a-z0-9_-]*\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+    .replace(/(\s+)(href|src|xlink:href|action|formaction|poster|cite|background)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi,
       (attribute, spacing, name, doubleQuoted, singleQuoted, unquoted) => {
         const rawUrl = doubleQuoted ?? singleQuoted ?? unquoted ?? "";
         return isUnsafeUrl(rawUrl) ? spacing + name + "=\"#\"" : attribute;
       })
-    .replace(/(\\s+)srcset\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))/gi,
+    .replace(/(\s+)srcset\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi,
       (attribute, spacing, doubleQuoted, singleQuoted, unquoted) => {
         const rawSet = doubleQuoted ?? singleQuoted ?? unquoted ?? "";
         return /(?:javascript|vbscript|data):/i.test(normalizedUrl(rawSet)) ? "" : attribute;
       })
-    .replace(/(\\s+)style\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))/gi,
+    .replace(/(\s+)style\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi,
       (attribute, spacing, doubleQuoted, singleQuoted, unquoted) => {
         const css = decodeHtmlEntities(doubleQuoted ?? singleQuoted ?? unquoted ?? "")
-          .replace(/[\\u0000-\\u001f]+/g, " ")
+          .replace(/[\u0000-\u001f]+/g, " ")
           .toLowerCase();
-        const unsafeCss = /(?:expression\\s*\\(|javascript\\s*:|vbscript\\s*:|-moz-binding\\s*:|behavior\\s*:|@import\\b|url\\(\\s*["']?\\s*data:)/i.test(css);
+        const unsafeCss = /(?:expression\s*\(|javascript\s*:|vbscript\s*:|-moz-binding\s*:|behavior\s*:|@import\b|url\(\s*["']?\s*data:)/i.test(css);
         return unsafeCss ? "" : attribute;
       });
   return html;
