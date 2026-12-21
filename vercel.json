@@ -39,9 +39,6 @@
     },
     "api/cron/time-machine.js": {
       "maxDuration": 60
-    },
-    "api/analytics.js": {
-      "maxDuration": 15
     }
   },
   "crons": [
@@ -50,7 +47,7 @@
       "schedule": "0 18 * * *"
     },
     {
-      "path": "/api/analytics",
+      "path": "/api/activity",
       "schedule": "15 18 * * *"
     }
   ],
