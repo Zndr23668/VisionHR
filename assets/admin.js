@@ -322,7 +322,7 @@ async function renderAnalytics() {
   setHeading("Website analytics", "Public traffic, referral sources, approximate visitor area and inquiry actions.", "WEBSITE ANALYTICS");
   const range = document.querySelector("[data-analytics-range]")?.value || "30d";
   const environment = document.querySelector("[data-analytics-environment]")?.value || "production";
-  const data = await storageRequest("analytics?range=" + encodeURIComponent(range) + "&environment=" + encodeURIComponent(environment));
+  const data = await storageRequest("activity?module=analytics&range=" + encodeURIComponent(range) + "&environment=" + encodeURIComponent(environment));
   const report = data.report || {}; lastAnalyticsReport = report;
   const summary = report.summary || {}, daily = report.daily || [], topPages = report.top_pages || [];
   const sources = report.sources || [], locations = report.locations || [], live = report.live || {};
