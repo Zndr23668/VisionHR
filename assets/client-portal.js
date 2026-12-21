@@ -31,6 +31,52 @@ function show(id){each(["client-login-view","client-preview-view","client-worksp
 function errorMessage(selector,msg){const el=$(selector);if(el){el.textContent=msg;el.hidden=!msg;}}
 function toast(msg,error=false){const el=$("#client-toast");el.textContent=msg;el.classList.toggle("error",error);el.classList.add("visible");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("visible"),3600);}
 
+/* Client workspaces must not expose internal administration or staff CRM portals. */
+function isRestrictedInternalPortalUrl(value) {
+  let target;
+  try { target = new URL(value, window.location.href); } catch (_) { return false; }
+  const host = target.hostname.toLowerCase();
+  const isVisionHrHost = host === window.location.hostname.toLowerCase() ||
+    host === "modern-website-live.vercel.app" ||
+    host === "modern-website-live-rp-test.vercel.app" ||
+    (host.startsWith("modern-website-live-") && host.endsWith(".vercel.app"));
+  if (!isVisionHrHost) return false;
+  const path = target.pathname.replace(/\/+$/, "") || "/";
+  return path === "/admin" || path.startsWith("/admin/") ||
+    path === "/crm" || path.startsWith("/crm/") ||
+    path === "/visionhr-crm" || path.startsWith("/visionhr-crm/");
+}
+function stripRestrictedInternalPortalLinks(root) {
+  if (!root) return;
+  if (root.matches && root.matches("a[href]") && isRestrictedInternalPortalUrl(root.getAttribute("href"))) {
+    const item = root.closest("li");
+    if (item) item.remove();
+    else root.remove();
+  }
+  if (!root.querySelectorAll) return;
+  root.querySelectorAll("a[href]").forEach(link => {
+    if (!isRestrictedInternalPortalUrl(link.getAttribute("href"))) return;
+    const item = link.closest("li");
+    if (item) item.remove();
+    else link.remove();
+  });
+}
+document.addEventListener("click", event => {
+  const link = event.target.closest && event.target.closest("a[href]");
+  if (!link || !isRestrictedInternalPortalUrl(link.getAttribute("href"))) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}, true);
+stripRestrictedInternalPortalLinks(document);
+if (typeof MutationObserver !== "undefined" && document.documentElement) {
+  const portalLinkGuard = new MutationObserver(records => {
+    records.forEach(record => record.addedNodes.forEach(node => {
+      if (node.nodeType === 1) stripRestrictedInternalPortalLinks(node);
+    }));
+  });
+  portalLinkGuard.observe(document.documentElement, { childList: true, subtree: true });
+}
+
 const clientLiveSections = {
  hr_client_requests:"requests", hr_client_request_messages:"requests",
  hr_support_tickets:"support", hr_support_messages:"support",
