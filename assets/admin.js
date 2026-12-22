@@ -422,6 +422,68 @@ async function renderOverview() {
     if (counter) counter.textContent = "—";
   });
 }
+async function createUser(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submitButton = event.submitter || form.querySelector('button[type="submit"]');
+  const errorElement = form.querySelector("[data-user-form-error]");
+  const values = new FormData(form);
+  const role = String(values.get("role") || "author");
+  const payload = {
+    fullName: String(values.get("fullName") || "").trim(),
+    email: String(values.get("email") || "").trim().toLowerCase(),
+    role,
+    password: String(values.get("password") || ""),
+    crmAccess: role !== "client" && values.get("crmAccess") === "on"
+  };
+
+  if (!payload.fullName || !payload.email || !payload.password) {
+    if (errorElement) {
+      errorElement.textContent = "Complete the name, email and temporary password fields.";
+      errorElement.hidden = false;
+    } else toast("Complete all required fields.", true);
+    return;
+  }
+  if (payload.password.length < 12) {
+    if (errorElement) {
+      errorElement.textContent = "Temporary passwords must be at least 12 characters.";
+      errorElement.hidden = false;
+    } else toast("Temporary passwords must be at least 12 characters.", true);
+    return;
+  }
+
+  if (errorElement) errorElement.hidden = true;
+  const originalLabel = submitButton?.textContent || "Create account";
+  if (submitButton) {
+    submitButton.disabled = true;
+    submitButton.textContent = "Creating account…";
+  }
+
+  try {
+    await apiRequest("POST", payload);
+    form.reset();
+    toast("Account created. The user must change the temporary password on first sign-in.");
+    try {
+      await renderUsers();
+    } catch (refreshError) {
+      toast("The account was created, but the list did not refresh. Reopen Users & access.", true);
+    }
+  } catch (error) {
+    const message = error?.message || "The user account could not be created.";
+    if (errorElement && form.isConnected) {
+      errorElement.textContent = message;
+      errorElement.hidden = false;
+    } else {
+      toast(message, true);
+    }
+  } finally {
+    if (submitButton?.isConnected) {
+      submitButton.disabled = false;
+      submitButton.textContent = originalLabel;
+    }
+  }
+}
+
 async function renderUsers() {
   setHeading("Users & access", "Create accounts, assign portal access, manage roles and reset passwords.", "ADMINISTRATION");
   const response = await apiRequest("GET");
@@ -449,13 +511,16 @@ async function renderUsers() {
     '<div class="form-field"><label for="new-user-role">Role</label><select id="new-user-role" name="role"><option value="maintainer">Maintainer</option><option value="admin">Administrator</option><option value="editor">Editor</option><option value="author">Author</option><option value="client">Client</option></select></div>' +
     '<div class="form-field"><label for="new-user-password">Temporary password</label><input id="new-user-password" name="password" type="password" minlength="12" autocomplete="new-password" required><small class="muted">At least 12 characters. The user must change it on first sign-in.</small></div>' +
     '<div class="form-field full" data-crm-access-field><label class="crm-access-option"><input name="crmAccess" type="checkbox"><span><strong>Grant Client Management access</strong><small>Allow this staff account to open the VisionHR Client Management portal. Client logins use the separate Client Portal.</small></span></label></div>' +
-    '</div><div class="form-actions"><button class="button primary" type="submit">Create account</button></div></form></section>' +
+    '</div><p class="form-error" data-user-form-error role="alert" hidden></p><div class="form-actions"><button class="button primary" type="submit">Create account</button></div></form></section>' +
     '<section class="table-panel"><div class="table-toolbar"><strong>Registered accounts</strong><span>' + users.length + ' accounts · Superadmin access is permanent</span></div>' +
     (users.length ? '<div class="table-scroll"><table class="data-table"><thead><tr><th>User</th><th>Role</th><th>Status</th><th>Client management</th><th>Password</th><th>Created</th><th>Actions</th></tr></thead><tbody>' + userRows + '</tbody></table></div>' :
     '<div class="empty-card" style="border:0;box-shadow:none"><div class="empty-icon">♙</div><h3>No user accounts yet</h3><p>There are no additional accounts in this workspace.</p></div>') +
     '</section>';
   const roleSelect = $("#new-user-role");
   const crmAccessField = $("[data-crm-access-field]");
+  const canManageCrm = currentProfile.role === "superadmin" || currentProfile.crm_access === true;
+  if (currentProfile.role !== "superadmin") roleSelect.querySelector('option[value="admin"]')?.remove();
+  if (!canManageCrm) roleSelect.querySelector('option[value="client"]')?.remove();
   const syncCrmAccessField = () => {
     const isClient = roleSelect.value === "client";
     crmAccessField.hidden = isClient;
