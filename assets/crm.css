@@ -153,3 +153,25 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
  .data-table td{padding:12px 9px}
 }
 @media(prefers-reduced-motion:reduce){.button,.primary-button,.quick-link{transition:none}}
+
+
+/* Shared sidebar navigation: scroll long menus without moving the account/footer area. */
+.sidebar{overflow:hidden}
+.sidebar-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding-right:3px;scrollbar-width:thin;scrollbar-color:#d8cfdf transparent}
+.sidebar-scroll::-webkit-scrollbar{width:6px}
+.sidebar-scroll::-webkit-scrollbar-thumb{background:#d8cfdf;border-radius:8px}
+.sidebar-scroll::-webkit-scrollbar-track{background:transparent}
+.sidebar-scroll .side-nav{margin-bottom:0}
+.sidebar-bottom{flex:0 0 auto;margin-top:10px}
+@media(max-width:760px){
+  .sidebar{overflow:visible;gap:8px}
+  .sidebar-scroll{display:flex;flex:0 1 auto;max-height:180px;min-height:0;overflow-x:auto;overflow-y:hidden;gap:8px;padding:0 0 5px}
+  .sidebar-scroll>.nav-group-title{display:none!important}
+  .sidebar-scroll .side-nav{display:flex;flex:0 0 auto;overflow:visible;gap:8px;margin:0;padding:0}
+  .sidebar-scroll .nav-section-group{display:flex;align-items:center;gap:5px;flex:0 0 auto}
+  .sidebar-scroll .nav-section-title{display:none}
+  .sidebar-scroll .nav-item{flex:0 0 auto;width:auto;white-space:nowrap;padding:9px 10px}
+  .sidebar-bottom{display:grid;grid-template-columns:1fr;gap:6px;margin:0}
+  .sidebar-bottom .current-user{padding:8px;border:0}
+  .sidebar-bottom .site-link{display:flex;white-space:nowrap}
+}

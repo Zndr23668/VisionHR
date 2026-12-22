@@ -378,3 +378,21 @@ footer span{padding:0 6px;color:#c5bdcc}
  .client-portal .primary-button{width:100%}
 }
 @media(prefers-reduced-motion:reduce){.client-portal button{transition:none}}
+
+
+/* Client portal sidebar: section list scrolls independently; public site link stays below it. */
+.client-sidebar{position:sticky;top:16px;align-self:start;display:flex;flex-direction:column;gap:8px;min-height:0;max-height:calc(100vh - 32px)}
+.client-side-nav{position:relative;top:auto;min-height:0;max-height:calc(100vh - 112px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#d8cfdf transparent}
+.client-side-nav::-webkit-scrollbar{width:6px}
+.client-side-nav::-webkit-scrollbar-thumb{background:#d8cfdf;border-radius:8px}
+.client-side-nav::-webkit-scrollbar-track{background:transparent}
+.client-public-link{display:flex;align-items:center;justify-content:space-between;flex:0 0 auto;gap:12px;padding:12px 13px;border:1px solid var(--line);border-radius:11px;background:#fff;color:#71697c;font-size:12px;font-weight:700;text-decoration:none}
+.client-public-link:hover{background:#f8f5fb;color:var(--deep);border-color:#ded3ea}
+@media(max-width:980px){
+  .client-sidebar{position:relative;top:auto;max-height:none}
+  .client-side-nav{position:sticky;top:6px;max-height:none;overflow-x:auto;overflow-y:hidden}
+}
+@media(max-width:560px){
+  .client-sidebar{gap:7px}
+  .client-public-link{padding:10px 12px}
+}

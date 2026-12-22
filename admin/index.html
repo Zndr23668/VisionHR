@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/admin.css">
+  <link rel="stylesheet" href="/assets/admin.css?v=20261222-sidebar-navigation-1">
   <link rel="icon" href="/wp-content/uploads/2026/05/New-Logo.png">
 </head>
 <body class="admin-body">
@@ -111,6 +111,7 @@
       <aside class="sidebar">
         <a class="sidebar-brand" href="/"><img src="/wp-content/uploads/2026/05/New-Logo.png" alt="Visions HR"><span><strong>VISIONHR</strong><small>CONTROL CENTER</small></span></a>
         <div class="sidebar-divider"></div>
+        <div class="sidebar-scroll">
         <p class="nav-group-title">ADMIN</p>
         <nav class="side-nav" aria-label="Administration">
           <button class="nav-item active" type="button" data-view="overview"><span class="nav-icon">⌂</span> Overview</button>
@@ -125,8 +126,6 @@
           <button class="nav-item" type="button" data-view="backups" data-superadmin-only hidden><span class="nav-icon">▣</span> Snapshots & backups</button>
           <button class="nav-item" type="button" data-view="time-machine" data-superadmin-only hidden><span class="nav-icon">↶</span> Time Machine</button>
         </nav>
-        <p class="nav-group-title" data-crm-only hidden>CLIENT OPERATIONS</p>
-        <nav class="side-nav" aria-label="Client operations"><a class="nav-item" data-crm-only hidden href="/crm/"><span class="nav-icon">▦</span> Client management portal</a></nav>
         <p class="nav-group-title content-nav-title">CONTENTS</p>
         <nav class="side-nav" aria-label="Content management">
           <button class="nav-item" type="button" data-view="pages"><span class="nav-icon">▤</span> Website editor</button>
@@ -135,9 +134,14 @@
           <button class="nav-item" type="button" data-view="social"><span class="nav-icon">◎</span> Social media</button>
           <button class="nav-item" type="button" data-view="media"><span class="nav-icon">▣</span> Media library</button>
         </nav>
+        </div>
         <div class="sidebar-bottom">
           <div class="current-user"><span class="avatar" id="user-avatar">VH</span><span class="user-meta"><strong id="sidebar-user-name">Administrator</strong><small id="sidebar-user-role">Superadmin</small></span><button id="signout-button" class="icon-button" type="button" aria-label="Sign out">↗</button></div>
-          <a href="/" class="site-link">View public website <span>↗</span></a>
+          <div class="sidebar-portal-links" aria-label="Portal shortcuts">
+            <a href="/client-portal/" class="site-link"><span>Client Portal</span><span>↗</span></a>
+            <a href="/visionhr-crm/" class="site-link" data-crm-only hidden><span>CRM Portal</span><span>↗</span></a>
+            <a href="/" class="site-link"><span>Front-end website</span><span>↗</span></a>
+          </div>
         </div>
       </aside>
 

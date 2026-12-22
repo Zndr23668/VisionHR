@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/client-portal.css">
+  <link rel="stylesheet" href="/assets/client-portal.css?v=20261222-sidebar-navigation-1">
 </head>
 <body class="client-portal">
   <header class="client-header">
@@ -87,6 +87,7 @@
       </div>
       <div id="client-preview-banner" class="client-preview-banner" hidden><div><strong>Client-only preview session</strong><span>This is a separate client user account. Admin and staff CRM permissions are not active in this session.</span></div><button id="client-preview-exit" type="button">End preview</button></div>
       <div class="client-portal-layout">
+        <aside class="client-sidebar" aria-label="Client navigation">
         <nav class="client-side-nav" aria-label="Client portal sections">
           <div class="client-nav-group">
             <p class="client-nav-group-title">Home</p>
@@ -114,6 +115,8 @@
             </div>
           </div>
         </nav>
+          <a href="/" class="client-public-link">Front-end website <span>↗</span></a>
+        </aside>
         <div class="client-main">
           <div class="client-section-head"><div><p class="eyebrow" id="client-section-kicker">YOUR ACCOUNT</p><h2 id="client-section-title">Overview</h2><p id="client-section-description">Your HR service relationship at a glance.</p></div></div>
           <div id="client-view-content" aria-live="polite"><div class="vh-skeleton" aria-hidden="true"><div class="vh-skeleton-grid"><div class="vh-skeleton-card"><div class="vh-skeleton-line short"></div><div class="vh-skeleton-line title"></div><div class="vh-skeleton-line medium"></div></div><div class="vh-skeleton-card"><div class="vh-skeleton-line short"></div><div class="vh-skeleton-line title"></div><div class="vh-skeleton-line medium"></div></div><div class="vh-skeleton-card"><div class="vh-skeleton-line short"></div><div class="vh-skeleton-line title"></div><div class="vh-skeleton-line medium"></div></div><div class="vh-skeleton-card"><div class="vh-skeleton-line short"></div><div class="vh-skeleton-line title"></div><div class="vh-skeleton-line medium"></div></div></div><div class="vh-skeleton-panel"><div class="vh-skeleton-line title"></div><div class="vh-skeleton-line long"></div><div class="vh-skeleton-line medium"></div><div class="vh-skeleton-line long"></div></div></div></div>
