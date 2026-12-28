@@ -261,13 +261,30 @@ async function assertClientSession(){
 }
 async function loadProfile(){
  const auth=await supabase.auth.getUser();if(auth.error||!auth.data.user)throw new Error("Your session has expired. Sign in again.");user=auth.data.user;
+ const session=(await supabase.auth.getSession()).data.session;
+ const previewContext=async()=>{
+  if(!session?.access_token)throw new Error("Your session has expired. Sign in again.");
+  const response=await fetch("/api/client-preview",{method:"GET",headers:{Authorization:"Bearer "+session.access_token,"x-visionhr-app":"client_portal_preview"},cache:"no-store"});
+  const data=await response.json();
+  if(!response.ok||!data.ok)throw new Error(data.error||"Superadmin client preview access could not be verified.");
+  return data;
+ };
  const r=await supabase.from("admin_users").select("id,email,full_name,role,status,must_change_password,is_preview").eq("id",user.id).single();
- if(r.error||!r.data||r.data.status!=="active"){await supabase.auth.signOut();throw new Error("This account is not enabled for client portal access. Contact Visions HR.");}
+ if(r.error||!r.data||r.data.status!=="active"){
+  // If browser RLS blocks the profile read, ask the server to verify the
+  // bearer token and superadmin role using its private key.
+  try{
+   const context=await previewContext();
+   profile=context.profile;previewClients=context.clients||[];client=null;clientLinks=[];return;
+  }catch(_){
+   await supabase.auth.signOut();
+   throw new Error("This account is not enabled for client portal access. Contact Visions HR.");
+  }
+ }
  profile=r.data;
  if(profile.role==="superadmin"&&!profile.is_preview){
-  const available=await supabase.from("hr_clients").select("id,legal_name,display_name,status,service_plan,is_demo").neq("status","offboarded").order("is_demo",{ascending:false}).order("display_name",{ascending:true});
-  if(available.error)throw available.error;
-  previewClients=available.data||[];
+  const context=await previewContext();
+  previewClients=context.clients||[];
   if(!previewClients.length)throw new Error("There are no client organizations available to preview yet.");
   client=null;clientLinks=[];return;
  }
