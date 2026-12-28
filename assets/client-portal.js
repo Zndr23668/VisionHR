@@ -276,9 +276,13 @@ async function loadProfile(){
   try{
    const context=await previewContext();
    profile=context.profile;previewClients=context.clients||[];client=null;clientLinks=[];return;
-  }catch(_){
+  }catch(previewError){
+   // Keep the server's actual reason visible so configuration, role and RLS
+   // failures can be diagnosed instead of disguising every failure as access denied.
+   const reason=previewError?.message||"The server could not verify this account.";
+   console.error("Superadmin client portal verification failed:",reason);
    await supabase.auth.signOut();
-   throw new Error("This account is not enabled for client portal access. Contact Visions HR.");
+   throw new Error("Superadmin access verification failed: "+reason);
   }
  }
  profile=r.data;
