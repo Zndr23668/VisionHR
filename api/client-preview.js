@@ -208,10 +208,23 @@ async function audit(actor, action, clientId, details = {}) {
 
 export default {
   async fetch(request) {
-    if (request.method !== "POST") return reply(405, { ok: false, error: "Method not allowed." });
+    if (!["GET", "POST"].includes(request.method)) return reply(405, { ok: false, error: "Method not allowed." });
     try {
       const actor = await identifySuperadmin(request);
       if (actor.error) return reply(actor.status, { ok: false, error: actor.error });
+
+      // Browser-side RLS must not prevent an authorized superadmin from
+      // loading the organization selector. The bearer token is verified above.
+      if (request.method === "GET") {
+        const clients = await privilegedFetch(
+          "/rest/v1/hr_clients?select=id,legal_name,display_name,status,service_plan,is_demo&status=neq.offboarded&order=is_demo.desc,display_name.asc"
+        );
+        return reply(200, {
+          ok: true,
+          profile: actor.profile,
+          clients: Array.isArray(clients) ? clients : []
+        });
+      }
 
       const body = await request.json();
       const clientId = String(body.client_id || "");
