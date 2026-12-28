@@ -53,7 +53,7 @@ async function identifySuperadmin(request) {
   const user = await authResponse.json();
 
   const rows = await privilegedFetch(
-    "/rest/v1/admin_users?select=id,email,full_name,role,status&id=eq." + encodeURIComponent(user.id) + "&limit=1"
+    "/rest/v1/admin_users?select=id,email,full_name,role,status,must_change_password,is_preview&id=eq." + encodeURIComponent(user.id) + "&limit=1"
   );
   const profile = Array.isArray(rows) ? rows[0] : null;
   if (!profile || profile.role !== "superadmin" || profile.status !== "active") {
