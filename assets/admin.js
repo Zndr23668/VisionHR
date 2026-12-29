@@ -424,7 +424,15 @@ function parseClientImportSheet(grid) {
       record.duplicateReason = "Repeated ID in this workbook";
     } else seen.add(key);
   }
-  return { records, invalidRows, headerRow: headerRow + 1 };
+  const header = grid[headerRow] || [];
+  const fieldMappings = [
+    { label: "Client ID", target: "CRM source_client_id", source: columns.id >= 0 ? clientImportText(header[columns.id]) : "Not found" },
+    { label: "Client Organization", target: "CRM legal_name + display_name", source: columns.name >= 0 ? clientImportText(header[columns.name]) : "Not found" },
+    { label: "Client Address", target: "CRM address", source: columns.address >= 0 ? clientImportText(header[columns.address]) : "Not found" },
+    { label: "Client Phone Number", target: "CRM main_phone", source: columns.phone >= 0 ? clientImportText(header[columns.phone]) : "Not found" },
+    { label: "Client Email", target: "CRM main_email", source: columns.email >= 0 ? clientImportText(header[columns.email]) : "Not found" }
+  ];
+  return { records, invalidRows, headerRow: headerRow + 1, fieldMappings };
 }
 
 async function renderClientImport() {
@@ -529,6 +537,9 @@ async function renderClientImport() {
         '<article><small>Duplicates to skip</small><strong>' + duplicates.length + '</strong></article>' +
         '<article><small>Incomplete rows skipped</small><strong>' + invalid + '</strong></article>' +
       '</div>' +
+      '<div class="client-import-mapping"><strong>Detected column mapping</strong><div>' +
+        parsed.fieldMappings.map(item => '<span><small>' + escapeHtml(item.label) + '</small><b>' + escapeHtml(item.source || "Not found") + '</b><i>→</i><small>' + escapeHtml(item.target) + '</small></span>').join("") +
+      '</div></div>' +
       '<div class="client-import-status-row"><label for="client-import-status">Status for imported clients</label><select id="client-import-status"><option value="active" selected>Active</option><option value="prospect">Prospect</option><option value="onboarding">Onboarding</option><option value="on_hold">On hold</option><option value="offboarding">Offboarding</option><option value="offboarded">Offboarded</option></select></div>' +
       '<div class="client-import-note"><strong>Duplicate protection:</strong> Existing source IDs are skipped. Existing records are never overwritten. The workbook does not contain lifecycle status, so new records default to Active; change the selection above before importing if needed.</div>' +
       '<div class="client-import-table-wrap"><table class="data-table"><thead><tr><th>Client ID</th><th>Organization & address</th><th>Phone</th><th>Email</th><th>Import action</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
@@ -580,6 +591,12 @@ async function renderClientImport() {
       if (!bulk.error) {
         imported += batch.length;
         continue;
+      }
+      const bulkError = String(bulk.error.message || "Database insert failed.");
+      if (bulk.error.code === "42501" || bulk.error.code === "PGRST301" ||
+          /row-level security|permission denied|not allowed|invalid session|failed to fetch|network error/i.test(bulkError)) {
+        for (const row of rowsToInsert.slice(start)) failures.push({ clientId: row.source_client_id, message: bulkError });
+        break;
       }
       // If a row-level constraint (for example a simultaneous import) rejects a batch,
       // retry its rows individually so valid clients are still preserved.
