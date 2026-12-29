@@ -83,7 +83,8 @@ function setHeading(title, description, kicker) {
   $("#view-description").textContent = description || "";
   $("#view-kicker").textContent = kicker || "ADMINISTRATION";
   $("#current-section").textContent = kicker === "CONTENT MANAGEMENT" || kicker === "EDITORIAL" ||
-    kicker === "VIDEO CONTENT" || kicker === "SOCIAL CONTENT" || kicker === "MEDIA LIBRARY" || kicker === "WEBSITE EDITOR" ? "CONTENTS" : "ADMIN";
+    kicker === "VIDEO CONTENT" || kicker === "SOCIAL CONTENT" || kicker === "MEDIA LIBRARY" || kicker === "WEBSITE EDITOR" ? "CONTENTS" :
+    kicker === "CLIENT OPERATIONS" ? "CLIENTS" : "ADMIN";
   $("#heading-actions").innerHTML = "";
 }
 function initials(value) {
@@ -284,6 +285,8 @@ async function renderView(view) {
   setActiveNav(view);
   const allowedAdmin = ["superadmin", "admin"].includes(currentProfile.role);
   const allowedSettings = ["superadmin", "admin", "maintainer"].includes(currentProfile.role);
+  const allowedClientImport = currentProfile.role === "superadmin" || currentProfile.crm_access === true;
+  if (view === "client-import" && !allowedClientImport) view = "overview";
   if (view === "users" && !allowedAdmin) view = "overview";
   if ((view === "settings" || view === "integrations") && !allowedSettings) view = "overview";
   if (["audit", "analytics", "backups", "time-machine"].includes(view) && currentProfile.role !== "superadmin") view = "overview";
@@ -294,6 +297,7 @@ async function renderView(view) {
   content.setAttribute("aria-busy", "true");
   content.innerHTML = adminSkeleton();
   try {
+    if (view === "client-import") return await renderClientImport();
     if (view === "overview") return await renderOverview();
     if (view === "users") return await renderUsers();
     if (view === "settings") return await renderSettings();
@@ -310,6 +314,314 @@ async function renderView(view) {
     content.innerHTML = '<div class="empty-card"><div class="empty-icon">!</div><h3>Could not load this section</h3><p>' + escapeHtml(error.message) + '</p><button class="button" data-retry-view="' + escapeHtml(view) + '">Try again</button></div>';
   } finally {
     content.removeAttribute("aria-busy");
+  }
+}
+
+
+async function loadClientImportXlsx() {
+  if (window.XLSX) return window.XLSX;
+  let script = document.querySelector('script[data-client-import-xlsx]');
+  if (!script) {
+    script = document.createElement("script");
+    script.src = "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
+    script.async = true;
+    script.dataset.clientImportXlsx = "true";
+    document.head.appendChild(script);
+  }
+  await new Promise((resolve, reject) => {
+    if (window.XLSX) return resolve();
+    script.addEventListener("load", resolve, { once: true });
+    script.addEventListener("error", () => reject(new Error("The Excel reader could not be loaded. Check your connection and try again.")), { once: true });
+  });
+  if (!window.XLSX) throw new Error("The Excel reader did not initialize.");
+  return window.XLSX;
+}
+
+function clientImportText(value) {
+  return String(value == null ? "" : value).replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+}
+function clientImportHeader(value) {
+  return clientImportText(value).toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+function clientImportJoin(first, second, separator = ", ") {
+  const a = clientImportText(first), b = clientImportText(second);
+  if (!a) return b;
+  if (!b || a.toLowerCase().includes(b.toLowerCase())) return a;
+  return a + separator + b;
+}
+function parseClientImportSheet(grid) {
+  const aliases = {
+    id: ["id", "clientid", "clientnumber", "clientno", "clientcode"],
+    name: ["description", "clientorganization", "organization", "company", "companyname", "clientname", "legalname"],
+    address: ["primaryaddress", "clientaddress", "address"],
+    phone: ["primaryphone", "clientphonenumber", "phonenumber", "phone", "telephone"],
+    email: ["email", "clientemail", "primaryemail", "emailaddress"]
+  };
+  let headerRow = -1, columns = {};
+  for (let rowIndex = 0; rowIndex < Math.min(grid.length, 80); rowIndex += 1) {
+    const normalized = (grid[rowIndex] || []).map(clientImportHeader);
+    const candidate = {};
+    for (const [key, names] of Object.entries(aliases)) {
+      candidate[key] = normalized.findIndex(value => names.includes(value));
+    }
+    if (candidate.id >= 0 && candidate.name >= 0) {
+      headerRow = rowIndex;
+      columns = candidate;
+      break;
+    }
+  }
+  if (headerRow < 0) {
+    throw new Error("I could not identify the client table headers. Expected ID / Client ID and Description / Client Organization columns.");
+  }
+
+  const records = [], invalidRows = [];
+  let previous = null;
+  for (let index = headerRow + 1; index < grid.length; index += 1) {
+    const row = grid[index] || [];
+    const cell = key => columns[key] >= 0 ? clientImportText(row[columns[key]]) : "";
+    const sourceId = cell("id");
+    const name = cell("name");
+    const address = cell("address");
+    const phone = cell("phone");
+    let email = cell("email").replace(/^mailto:/i, "").replace(/^<|>$/g, "").trim();
+
+    if (!sourceId) {
+      if (previous && name && !address && !phone && !email) {
+        previous.legal_name = clientImportJoin(previous.legal_name, name, " ");
+      }
+      if (previous && address) previous.address = clientImportJoin(previous.address, address);
+      continue;
+    }
+    if (!name) {
+      invalidRows.push({ rowNumber: index + 1, source_client_id: sourceId, legal_name: "", reason: "Organization name is missing." });
+      previous = null;
+      continue;
+    }
+    if (sourceId === "99999" && name.toLowerCase() === "miscellaneous") {
+      previous = null;
+      continue;
+    }
+    const record = {
+      source_client_id: sourceId,
+      legal_name: name,
+      display_name: name,
+      address,
+      main_phone: phone,
+      main_email: email,
+      source_row: index + 1,
+      duplicate: false,
+      duplicateReason: ""
+    };
+    records.push(record);
+    previous = record;
+  }
+
+  const seen = new Set();
+  for (const record of records) {
+    const key = record.source_client_id.toLowerCase();
+    if (seen.has(key)) {
+      record.duplicate = true;
+      record.duplicateReason = "Repeated ID in this workbook";
+    } else seen.add(key);
+  }
+  return { records, invalidRows, headerRow: headerRow + 1 };
+}
+
+async function renderClientImport() {
+  if (!(currentProfile.role === "superadmin" || currentProfile.crm_access === true)) {
+    throw new Error("Client database import is available only to users with CRM access.");
+  }
+  setHeading("Client database import", "Upload a VisionHR client register and import organizations directly into the CRM client database.", "CLIENT OPERATIONS");
+  $("#view-content").innerHTML =
+    '<section class="client-import-intro panel-card">' +
+      '<div><p class="eyebrow">CRM DATABASE · BULK IMPORT</p><h2>Bring your client register into VisionHR.</h2>' +
+      '<p>Upload an Excel workbook, review the detected fields and duplicates, then import the approved rows into the existing CRM client records.</p></div>' +
+      '<div class="client-import-filetype"><span> XLSX </span><small>Excel workbook</small></div>' +
+    '</section>' +
+    '<section class="form-panel client-import-panel">' +
+      '<div class="client-import-section-head"><div><h3>1. Select your workbook</h3><p>The importer recognizes both the cleaned template and the original VisionHR worksheet headings.</p></div><span class="client-import-step">01 / 03</span></div>' +
+      '<label class="client-import-dropzone" for="client-import-file"><span class="client-import-upload-icon">↑</span><strong>Choose an Excel file</strong><small>Browse for an .xlsx workbook · the file is read in your browser</small><span class="button">Choose file</span><input id="client-import-file" type="file" accept=".xlsx,.xls,.xlsm" /></label>' +
+      '<p id="client-import-file-name" class="client-import-filename">No workbook selected.</p>' +
+      '<div class="client-import-columns"><strong>Expected fields</strong><div><span>Client ID</span><span>Client Organization</span><span>Client Address</span><span>Client Phone Number</span><span>Client Email</span></div><small>Original aliases such as ID, Description, Primary Address, Primary Phone and E-mail are also detected automatically.</small></div>' +
+    '</section>' +
+    '<section id="client-import-review" class="form-panel" hidden></section>' +
+    '<section id="client-import-result" class="form-panel client-import-result" hidden aria-live="polite"></section>';
+
+  let parsed = null;
+  let existing = [];
+  const fileInput = $("#client-import-file");
+  const review = $("#client-import-review");
+  const result = $("#client-import-result");
+  const fileName = $("#client-import-file-name");
+
+  fileInput.addEventListener("change", async () => {
+    const file = fileInput.files && fileInput.files[0];
+    parsed = null;
+    existing = [];
+    review.hidden = true;
+    result.hidden = true;
+    if (!file) {
+      fileName.textContent = "No workbook selected.";
+      return;
+    }
+    fileName.textContent = file.name + " · " + Math.max(1, Math.round(file.size / 1024)) + " KB";
+    if (!/\.(xlsx|xls|xlsm)$/i.test(file.name)) {
+      toast("Please select an Excel workbook (.xlsx, .xls or .xlsm).", true);
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      toast("The workbook must be 15 MB or smaller.", true);
+      return;
+    }
+    fileName.textContent += " · Reading workbook…";
+    try {
+      const XLSX = await loadClientImportXlsx();
+      const workbook = XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: false });
+      const firstSheet = workbook.SheetNames[0];
+      if (!firstSheet) throw new Error("The workbook does not contain a worksheet.");
+      const grid = XLSX.utils.sheet_to_json(workbook.Sheets[firstSheet], { header: 1, defval: "", raw: false });
+      parsed = parseClientImportSheet(grid);
+      if (!parsed.records.length) throw new Error("No client records with a client ID and organization name were found.");
+      const db = await supabase.from("hr_clients")
+        .select("source_client_id,legal_name,main_email,is_demo")
+        .limit(5000);
+      if (db.error) throw new Error("Could not check existing CRM clients for duplicates: " + db.error.message);
+      existing = (db.data || []).filter(item => item.is_demo !== true);
+      for (const record of parsed.records) {
+        if (record.duplicate) continue;
+        const byId = existing.find(item => clientImportText(item.source_client_id).toLowerCase() === record.source_client_id.toLowerCase());
+        const recordEmail = clientImportText(record.main_email).toLowerCase();
+        const recordName = clientImportText(record.legal_name).toLowerCase();
+        const byNameAndEmail = recordEmail ? existing.find(item =>
+          clientImportText(item.legal_name).toLowerCase() === recordName &&
+          clientImportText(item.main_email).toLowerCase() === recordEmail
+        ) : null;
+        if (byId || byNameAndEmail) {
+          record.duplicate = true;
+          record.duplicateReason = byId ? "Client ID already exists in CRM" : "Organization and email already exist in CRM";
+        }
+      }
+      renderClientImportPreview();
+    } catch (error) {
+      parsed = null;
+      review.hidden = false;
+      review.innerHTML = '<div class="client-import-error"><strong>Workbook could not be prepared.</strong><p>' + escapeHtml(error.message || "Check the file and try again.") + '</p></div>';
+    }
+  });
+
+  function renderClientImportPreview() {
+    if (!parsed) return;
+    const records = parsed.records;
+    const newRows = records.filter(item => !item.duplicate);
+    const duplicates = records.filter(item => item.duplicate);
+    const invalid = parsed.invalidRows.length;
+    const rows = records.slice(0, 60).map(item =>
+      '<tr><td>' + escapeHtml(item.source_client_id) + '</td><td><strong>' + escapeHtml(item.legal_name) + '</strong><small>' + escapeHtml(item.address || "Address not provided") + '</small></td><td>' + escapeHtml(item.main_phone || "—") + '</td><td>' + escapeHtml(item.main_email || "—") + '</td><td>' +
+      (item.duplicate ? '<span class="pill suspended">Skip · duplicate</span><small>' + escapeHtml(item.duplicateReason) + '</small>' : '<span class="pill active">Ready to import</span>') + '</td></tr>'
+    ).join("");
+    review.hidden = false;
+    result.hidden = true;
+    review.innerHTML =
+      '<div class="client-import-section-head"><div><h3>2. Review the import</h3><p>Confirm the detected client fields and decide the lifecycle status for new CRM records.</p></div><span class="client-import-step">02 / 03</span></div>' +
+      '<div class="client-import-stats">' +
+        '<article><small>Workbook clients</small><strong>' + records.length + '</strong></article>' +
+        '<article><small>New records</small><strong>' + newRows.length + '</strong></article>' +
+        '<article><small>Duplicates to skip</small><strong>' + duplicates.length + '</strong></article>' +
+        '<article><small>Incomplete rows skipped</small><strong>' + invalid + '</strong></article>' +
+      '</div>' +
+      '<div class="client-import-status-row"><label for="client-import-status">Status for imported clients</label><select id="client-import-status"><option value="active" selected>Active</option><option value="prospect">Prospect</option><option value="onboarding">Onboarding</option><option value="on_hold">On hold</option><option value="offboarding">Offboarding</option><option value="offboarded">Offboarded</option></select></div>' +
+      '<div class="client-import-note"><strong>Duplicate protection:</strong> Existing source IDs are skipped. Existing records are never overwritten. The workbook does not contain lifecycle status, so new records default to Active; change the selection above before importing if needed.</div>' +
+      '<div class="client-import-table-wrap"><table class="data-table"><thead><tr><th>Client ID</th><th>Organization & address</th><th>Phone</th><th>Email</th><th>Import action</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      (records.length > 60 ? '<p class="client-import-muted">Showing the first 60 of ' + records.length + ' parsed records. The import will include all eligible records.</p>' : '') +
+      '<div class="form-actions client-import-actions"><button class="button" id="client-import-reset" type="button">Choose another file</button><button class="button primary" id="client-import-start" type="button" ' + (newRows.length ? "" : "disabled") + '>Import ' + newRows.length + ' clients into CRM</button></div>' +
+      '<p id="client-import-progress" class="client-import-progress" role="status"></p>';
+    $("#client-import-reset").addEventListener("click", () => {
+      fileInput.value = "";
+      parsed = null;
+      existing = [];
+      fileName.textContent = "No workbook selected.";
+      review.hidden = true;
+      result.hidden = true;
+    });
+    $("#client-import-start").addEventListener("click", importClientRows);
+  }
+
+  async function importClientRows(event) {
+    if (!parsed) return;
+    const candidates = parsed.records.filter(item => !item.duplicate);
+    if (!candidates.length) return;
+    const status = $("#client-import-status").value;
+    const confirmMessage = "Import " + candidates.length + " new client records into the VisionHR CRM as " + status.replace(/_/g, " ") + "? Existing records will not be overwritten.";
+    if (!window.confirm(confirmMessage)) return;
+    const button = event.currentTarget;
+    const progress = $("#client-import-progress");
+    button.disabled = true;
+    $("#client-import-reset").disabled = true;
+    progress.textContent = "Preparing CRM records…";
+    let imported = 0;
+    const failures = [];
+    const rowsToInsert = candidates.map(item => ({
+      source_client_id: item.source_client_id,
+      legal_name: item.legal_name,
+      display_name: item.display_name,
+      address: item.address || "",
+      main_phone: item.main_phone || "",
+      main_email: item.main_email || "",
+      status,
+      is_demo: false,
+      portal_enabled: false,
+      created_by: currentUser.id,
+      updated_by: currentUser.id
+    }));
+    for (let start = 0; start < rowsToInsert.length; start += 40) {
+      const batch = rowsToInsert.slice(start, start + 40);
+      progress.textContent = "Importing " + Math.min(start + batch.length, rowsToInsert.length) + " of " + rowsToInsert.length + " clients…";
+      const bulk = await supabase.from("hr_clients").insert(batch);
+      if (!bulk.error) {
+        imported += batch.length;
+        continue;
+      }
+      // If a row-level constraint (for example a simultaneous import) rejects a batch,
+      // retry its rows individually so valid clients are still preserved.
+      for (const row of batch) {
+        const single = await supabase.from("hr_clients").insert(row);
+        if (single.error) failures.push({ clientId: row.source_client_id, message: single.error.message });
+        else imported += 1;
+      }
+    }
+    if (imported) {
+      await logActivity("import_client_database", "hr_clients", "bulk", {
+        imported,
+        skipped_duplicates: parsed.records.filter(item => item.duplicate).length,
+        invalid_rows: parsed.invalidRows.length,
+        requested_status: status,
+        source_file: fileInput.files?.[0]?.name || ""
+      }, "admin");
+    }
+    const failureRows = failures.slice(0, 12).map(item =>
+      '<li><strong>' + escapeHtml(item.clientId) + '</strong> — ' + escapeHtml(item.message) + '</li>'
+    ).join("");
+    result.hidden = false;
+    result.innerHTML =
+      '<div class="client-import-section-head"><div><h3>3. Import results</h3><p>The database response has been received for this upload.</p></div><span class="client-import-step">03 / 03</span></div>' +
+      '<div class="client-import-stats">' +
+        '<article><small>Imported</small><strong>' + imported + '</strong></article>' +
+        '<article><small>Skipped duplicates</small><strong>' + parsed.records.filter(item => item.duplicate).length + '</strong></article>' +
+        '<article><small>Rejected rows</small><strong>' + failures.length + '</strong></article>' +
+      '</div>' +
+      (failures.length ? '<div class="client-import-error"><strong>Some rows could not be saved.</strong><p>Successful rows remain in the CRM. Review the row IDs and database messages below before retrying.</p><ul>' + failureRows + '</ul></div>' :
+        '<div class="client-import-success"><strong>Client import completed.</strong><p>' + imported + ' client records were added to the existing CRM client database. The CRM portal will read these records from the same client table.</p></div>') +
+      '<div class="form-actions"><button class="button primary" id="client-import-again" type="button">Import another workbook</button></div>';
+    $("#client-import-again").addEventListener("click", () => {
+      fileInput.value = "";
+      parsed = null;
+      existing = [];
+      fileName.textContent = "No workbook selected.";
+      review.hidden = true;
+      result.hidden = true;
+    });
+    if (imported) toast(imported + " client records imported into CRM.");
+    if (failures.length) toast(failures.length + " client rows were not imported. Review the results.", true);
   }
 }
 
