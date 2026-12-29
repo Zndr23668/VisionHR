@@ -16,5 +16,25 @@
       "source": "/wp-json/:path*",
       "destination": "https://visionshr.com/wp-json/:path*"
     }
+  ],
+  "headers": [
+    {
+      "source": "/v5-bauhaus.css",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/v5-bauhaus.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    }
   ]
 }
