@@ -1,0 +1,183 @@
+/* V5 Bauhaus — restrained geometry, warm neutrals and fluid motion */
+@view-transition { navigation:auto; }
+:root{
+  --v5-paper:#edeae2;
+  --v5-paper-light:#f4f1ea;
+  --v5-paper-deep:#dfdbd1;
+  --v5-ink:#282a27;
+  --v5-muted:#706f68;
+  --v5-line:#d1cdc3;
+  --v5-olive:#707566;
+  --v5-olive-deep:#4e554c;
+  --v5-clay:#96755f;
+  --v5-sand:#c4b9a8;
+  --v5-motion:cubic-bezier(.2,.72,.18,1);
+  --v5-speed:850ms;
+  scroll-behavior:smooth;
+  scroll-padding-top:90px;
+  background:var(--v5-paper);
+}
+html.v5-ready body{background:var(--v5-paper)!important;color:var(--v5-ink)!important;overflow-x:clip}
+html.v5-ready body,html.v5-ready .page_content_wrap,html.v5-ready .content_wrap{color:var(--v5-ink)}
+html.v5-ready .top_panel{
+  background:rgba(237,234,226,.96)!important;
+  border-bottom:1px solid rgba(40,42,39,.13);
+  view-transition-name:v5-header;
+  backdrop-filter:blur(14px);
+}
+html.v5-ready .footer_wrap{
+  background:var(--v5-ink)!important;
+  color:var(--v5-paper-light)!important;
+  view-transition-name:v5-footer;
+}
+html.v5-ready .top_panel .sc_layouts_logo{view-transition-name:v5-logo}
+html.v5-ready .sc_layouts_menu_nav>li>a,
+html.v5-ready .menu_mobile_nav a{color:var(--v5-ink)!important;transition:color .35s ease,opacity .35s ease}
+html.v5-ready .sc_layouts_menu_nav>li>a:hover,
+html.v5-ready .menu_mobile_nav a:hover{color:var(--v5-clay)!important}
+html.v5-ready h1,html.v5-ready h2,html.v5-ready h3,html.v5-ready h4,
+html.v5-ready .sc_item_title,html.v5-ready .elementor-heading-title{
+  color:var(--v5-ink);
+  font-family:Arial,Helvetica,sans-serif;
+  font-weight:600;
+  letter-spacing:-.045em;
+}
+html.v5-ready h1{font-size:clamp(2.8rem,6.3vw,6.2rem);line-height:.98}
+html.v5-ready h2{font-size:clamp(2.15rem,4.2vw,4.3rem);line-height:1.02}
+html.v5-ready h3{font-size:clamp(1.35rem,2vw,2rem);line-height:1.12}
+html.v5-ready p,html.v5-ready li{color:var(--v5-muted)}
+html.v5-ready a{transition:color .3s ease,background-color .35s ease,border-color .35s ease}
+html.v5-ready .page_content_wrap{background:var(--v5-paper)!important}
+html.v5-ready .elementor-section:not(.sc_layouts_row){
+  position:relative;
+  isolation:isolate;
+}
+html.v5-ready .elementor-top-section:not(.sc_layouts_row):nth-of-type(odd){
+  --v5-section-accent:var(--v5-olive);
+}
+html.v5-ready .elementor-top-section:not(.sc_layouts_row):nth-of-type(even){
+  --v5-section-accent:var(--v5-clay);
+}
+html.v5-ready .elementor-top-section:not(.sc_layouts_row)>.elementor-container{
+  position:relative;
+  z-index:1;
+}
+html.v5-ready .elementor-top-section:not(.sc_layouts_row):before{
+  content:"";
+  position:absolute;
+  z-index:0;
+  top:clamp(18px,4vw,58px);
+  right:var(--v5-deco-right,4vw);
+  width:clamp(26px,4vw,58px);
+  aspect-ratio:1;
+  border:1px solid color-mix(in srgb,var(--v5-section-accent) 35%,transparent);
+  border-radius:50%;
+  pointer-events:none;
+  opacity:.55;
+}
+html.v5-ready .elementor-top-section:not(.sc_layouts_row):after{
+  content:"";
+  position:absolute;
+  z-index:0;
+  top:clamp(32px,5vw,78px);
+  right:calc(var(--v5-deco-right,4vw) + 14px);
+  width:clamp(8px,1.2vw,16px);
+  aspect-ratio:1;
+  background:var(--v5-section-accent);
+  border-radius:50%;
+  opacity:.5;
+  pointer-events:none;
+}
+html.v5-ready .elementor-widget-wrap>.elementor-widget-heading{margin-bottom:clamp(12px,2vw,25px)}
+html.v5-ready .elementor-widget-text-editor p{line-height:1.85}
+html.v5-ready .sc_services_item,html.v5-ready .post_item,html.v5-ready .sc_team_item,
+html.v5-ready .sc_testimonials_item,html.v5-ready .elementor-widget-image .elementor-widget-container{
+  border-color:var(--v5-line);
+  transition:transform 750ms var(--v5-motion),box-shadow 750ms var(--v5-motion),background-color 650ms ease;
+}
+html.v5-ready .sc_services_item,html.v5-ready .post_item,html.v5-ready .sc_team_item,html.v5-ready .sc_testimonials_item{
+  background:rgba(244,241,234,.82);
+}
+html.v5-ready .sc_services_item:hover,html.v5-ready .post_item:hover,
+html.v5-ready .sc_team_item:hover,html.v5-ready .sc_testimonials_item:hover{
+  transform:translateY(-5px);
+  box-shadow:0 18px 42px rgba(40,42,39,.08);
+}
+html.v5-ready .sc_item_button a,html.v5-ready .elementor-button,
+html.v5-ready .wp-element-button,html.v5-ready button[type=submit]{
+  background:var(--v5-olive-deep)!important;
+  color:var(--v5-paper-light)!important;
+  border:1px solid var(--v5-olive-deep)!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+  transition:transform 500ms var(--v5-motion),background-color 400ms ease,color 400ms ease!important;
+}
+html.v5-ready .sc_item_button a:hover,html.v5-ready .elementor-button:hover,
+html.v5-ready .wp-element-button:hover,html.v5-ready button[type=submit]:hover{
+  background:var(--v5-clay)!important;
+  border-color:var(--v5-clay)!important;
+  transform:translateY(-3px);
+}
+html.v5-ready input,html.v5-ready textarea,html.v5-ready select{
+  border-radius:0!important;
+  border-color:var(--v5-line)!important;
+  background:var(--v5-paper-light)!important;
+}
+html.v5-ready img{filter:saturate(.76) contrast(.98)}
+html.v5-ready .top_panel img,html.v5-ready .footer_wrap img{filter:none}
+html.v5-ready .v5-parallax{
+  translate:0 var(--v5-y,0px);
+  scale:var(--v5-scale,1);
+  will-change:translate;
+  backface-visibility:hidden;
+}
+html.v5-ready .v5-reveal{
+  opacity:0;
+  transform:translate3d(0,34px,0) scale(.985);
+  transition:opacity 950ms var(--v5-motion) var(--v5-delay,0ms),
+    transform 1100ms var(--v5-motion) var(--v5-delay,0ms);
+  will-change:opacity,transform;
+}
+html.v5-ready .v5-reveal.v5-visible{
+  opacity:1;
+  transform:translate3d(0,0,0) scale(1);
+  will-change:auto;
+}
+html.v5-ready .v5-reveal.v5-stagger-fast{transition-duration:700ms,850ms}
+html.v5-ready .v5-image-frame{overflow:hidden;isolation:isolate}
+html.v5-ready .v5-image-frame img{
+  transform:scale(1.04);
+  transition:transform 1500ms var(--v5-motion),filter 1500ms var(--v5-motion);
+}
+html.v5-ready .v5-image-frame.v5-visible img{transform:scale(1);filter:saturate(.82)}
+html.v5-ready .v5-image-frame:hover img{transform:scale(1.045)}
+html.v5-ready .v5-line-draw{position:relative}
+html.v5-ready .v5-line-draw:after{
+  content:"";position:absolute;left:0;right:0;bottom:-8px;height:1px;
+  background:var(--v5-clay);transform:scaleX(0);transform-origin:left;
+  transition:transform 850ms var(--v5-motion);
+}
+html.v5-ready .v5-line-draw.v5-visible:after{transform:scaleX(1)}
+html.v5-ready .v5-page-enter .page_content_wrap{animation:v5-content-in 1050ms var(--v5-motion) both}
+html.v5-ready .v5-page-enter .top_panel{animation:v5-header-in 900ms var(--v5-motion) both}
+::view-transition-old(root){animation:v5-old-page 360ms ease both}
+::view-transition-new(root){animation:v5-new-page 850ms var(--v5-motion) both}
+::view-transition-old(v5-header),::view-transition-old(v5-footer),::view-transition-old(v5-logo){animation:v5-shared-old 420ms ease both}
+::view-transition-new(v5-header),::view-transition-new(v5-footer),::view-transition-new(v5-logo){animation:v5-shared-new 780ms var(--v5-motion) both}
+@keyframes v5-old-page{to{opacity:.28;transform:scale(.992);filter:blur(2px)}}
+@keyframes v5-new-page{from{opacity:.35;transform:scale(1.012);clip-path:inset(0 0 0 5%)}to{opacity:1;transform:scale(1);clip-path:inset(0)}}
+@keyframes v5-shared-old{to{opacity:.7}}
+@keyframes v5-shared-new{from{opacity:.7;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+@keyframes v5-content-in{from{opacity:.35;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+@keyframes v5-header-in{from{opacity:.65;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:767px){
+ html.v5-ready .v5-parallax{translate:0 calc(var(--v5-y,0px)*.55)}
+ html.v5-ready .elementor-top-section:not(.sc_layouts_row):before{width:30px;right:18px;top:20px}
+}
+@media(prefers-reduced-motion:reduce){
+ :root{scroll-behavior:auto}
+ html.v5-ready .v5-parallax,html.v5-ready .v5-reveal,html.v5-ready .v5-reveal.v5-visible,
+ html.v5-ready .v5-image-frame img{opacity:1!important;transform:none!important;translate:none!important;scale:1!important;transition:none!important;will-change:auto!important}
+ ::view-transition-old(root),::view-transition-new(root),::view-transition-old(v5-header),::view-transition-new(v5-header),
+ ::view-transition-old(v5-footer),::view-transition-new(v5-footer),::view-transition-old(v5-logo),::view-transition-new(v5-logo){animation:none!important}
+}
