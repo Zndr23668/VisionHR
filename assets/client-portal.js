@@ -79,7 +79,6 @@ if (typeof MutationObserver !== "undefined" && document.documentElement) {
 
 const clientLiveSections = {
  hr_client_requests:"requests", hr_client_request_messages:"requests",
- hr_support_tickets:"support", hr_support_messages:"support",
  hr_client_documents:"documents", hr_document_signatures:"documents",
  hr_client_services:"services", hr_service_catalog:"services",
  hr_client_tasks:"updates", hr_client_events:"updates",
@@ -88,7 +87,6 @@ const clientLiveSections = {
 };
 const clientLiveLabels = {
  hr_client_requests:"HR request", hr_client_request_messages:"request message",
- hr_support_tickets:"support ticket", hr_support_messages:"support message",
  hr_client_documents:"document", hr_document_signatures:"document approval",
  hr_client_services:"HR service", hr_service_catalog:"service catalogue",
  hr_client_tasks:"HR task", hr_client_events:"team update",
@@ -249,7 +247,7 @@ function stopClientLiveUpdates(){
 async function setup(){
  const r=await fetch("/api/config",{cache:"no-store"}),d=await r.json();
  if(!r.ok||!d.ok||!d.url||!d.publishableKey)throw new Error(d.error||"Client portal configuration is unavailable.");
- supabase=createClient(d.url,d.publishableKey,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:false,storageKey:"visionhr-client-portal-auth"}});
+ supabase=createClient(d.url,d.publishableKey,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:true,storageKey:"visionhr-client-portal-auth"}});
 }
 async function adminRequest(body){const s=(await supabase.auth.getSession()).data.session;if(!s?.access_token)throw new Error("Sign in again.");const r=await fetch("/api/admin-users",{method:"PATCH",headers:{"Content-Type":"application/json",Authorization:"Bearer "+s.access_token,"x-visionhr-app":"client_portal"},body:JSON.stringify(body)});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||"The request could not be completed.");return d;}
 async function log(action,type,id,details={}){try{const s=(await supabase.auth.getSession()).data.session;if(!s?.access_token)return;await fetch("/api/activity",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+s.access_token,"x-visionhr-app":"client_portal"},body:JSON.stringify({action,entity_type:type,entity_id:String(id||""),details}),cache:"no-store"});}catch(e){console.warn("Client activity could not be logged",e);}}
@@ -426,14 +424,16 @@ async function overview(box){
  '<div class="client-panel-grid"><section class="client-panel"><div class="client-panel-head"><h3>Your HR services</h3><button data-client-view="services">View all →</button></div>'+(activeServices.length?'<div class="client-service-list">'+activeServices.slice(0,5).map(x=>{const service=serviceMap.get(x.service_id);return '<div><span>✓</span><strong>'+esc(service?.name||"HR service")+'</strong></div>';}).join("")+'</div>':'<p class="client-muted">Your service list will appear here when Visions HR assigns your plan.</p>')+'</section>'+
  '<section class="client-panel"><div class="client-panel-head"><h3>Action required</h3><button data-client-view="documents">Documents →</button></div>'+(pending?'<p class="client-action-note">'+pending+' document(s) need your review or signature.</p>':'<p class="client-muted">No pending document approvals.</p>')+(taskOpen?'<p class="client-action-note">'+taskOpen+' client task(s) or onboarding action(s) are open.</p>':'')+'</section></div>'+
  '<section class="client-panel"><div class="client-panel-head"><h3>Latest updates from your HR team</h3><button data-client-view="updates">See updates →</button></div>'+(recent.length?recent.map(x=>'<div class="client-update"><strong>'+esc(x.title)+'</strong><small>'+new Date(x.created_at).toLocaleString()+'</small><p>'+esc(x.description||"")+'</p></div>').join(""):'<p class="client-muted">Your team updates will appear here.</p>')+'</section>'+
- '<div class="client-help-strip"><div><strong>Need HR support?</strong><p>Send a question or request directly to your Visions HR team.</p></div><button class="primary-button" data-client-view="support">Open support inbox →</button></div>';
+ '';
 }
 async function services(box){
  const assigned=await list("hr_client_services");
  const ids=assigned.map(x=>x.service_id);let catalog=[];
- if(ids.length){const r=await supabase.from("hr_service_catalog").select("id,name,category,description").in("id",ids);if(r.error)throw r.error;catalog=r.data||[];}
+ if(ids.length){const r=await supabase.from("hr_service_catalog").select("id,service_code,name,category,description,is_active").in("id",ids);if(r.error)throw r.error;catalog=r.data||[];}
+ const allowed=new Set(["compliance-audit","compliance-calendar","hr-audit-remediation","employment-practices-risk","regulatory-monitoring","recruiting","recruitment_process_design","candidate_screening","interview_coordination","offer_administration","recruitment_reporting","background_check_coordination","training","learning_needs","supervisor_training","employee_training","harassment_prevention","manager-coaching","investigations","grievance_case_management","handbooks","employee_handbook_refresh","policy_library","policy_rollout","remote_hybrid_policy"]);
  const map=new Map(catalog.map(x=>[x.id,x]));
- box.innerHTML='<section class="client-panel"><div class="client-panel-head"><div><h3>Services provided to your organization</h3><small>'+badgeClient(client.status)+'</small></div><button class="client-action-button small" data-new-request="service_change">＋ Request a service</button></div>'+(assigned.length?'<div class="client-service-cards">'+assigned.map(x=>{const s=map.get(x.service_id)||{};return '<article><small>'+esc(s.category||"HR support")+'</small><h3>'+esc(s.name||"HR service")+'</h3><p>'+esc(s.description||x.service_notes||"Your Visions HR team will coordinate this service with you.")+'</p>'+badgeClient(x.status)+'</article>';}).join("")+'</div>':'<div class="client-content-card compact"><span class="empty-symbol">✧</span><h2>Service details coming soon</h2><p>Your assigned HR services will be listed here once your account manager completes setup.</p></div>')+'</section><p class="client-muted">Questions about your service scope or retainer? Send a message through the support inbox.</p>';
+ const visibleAssigned=assigned.filter(x=>{const service=map.get(x.service_id);return service&&service.is_active!==false&&allowed.has(service.service_code);});
+ box.innerHTML='<section class="client-panel"><div class="client-panel-head"><div><h3>Services provided to your organization</h3><small>'+badgeClient(client.status)+'</small></div><button class="client-action-button small" data-new-request="service_change">＋ Request a service</button></div>'+(visibleAssigned.length?'<div class="client-service-cards">'+visibleAssigned.map(x=>{const s=map.get(x.service_id)||{};return '<article><small>'+esc(s.category||"HR support")+'</small><h3>'+esc(s.name||"HR service")+'</h3><p>'+esc(s.description||x.service_notes||"Your Visions HR team will coordinate this service with you.")+'</p>'+badgeClient(x.status)+'</article>';}).join("")+'</div>':'<div class="client-content-card compact"><span class="empty-symbol">✧</span><h2>Service details coming soon</h2><p>Your assigned HR services will be listed here once your account manager completes setup.</p></div>')+'</section><p class="client-muted">Questions about your service scope or retainer? Contact your Visions HR representative.</p>';
 }
 function badgeClient(v){const c=String(v||"unknown").toLowerCase().replace(/[^a-z0-9_-]/g,"-");return '<span class="client-pill '+c+'">'+esc(String(v||"unknown").replace(/_/g," "))+'</span>';}
 async function documents(box){
@@ -610,6 +610,15 @@ document.addEventListener("click",async e=>{
  }catch(x){toast(x.message||"Could not complete the action.",true);}
 });
 $("#client-login-form").addEventListener("submit",login);
+$("#client-forgot-toggle").addEventListener("click",()=>{$("#client-password-help-form").hidden=false;$("#client-login-form").hidden=true;errorMessage("#client-help-message","");});
+$("#client-help-cancel").addEventListener("click",()=>{$("#client-password-help-form").hidden=true;$("#client-login-form").hidden=false;});
+$("#client-password-help-form").addEventListener("submit",async e=>{
+ e.preventDefault();errorMessage("#client-help-message","");const b=e.submitter;if(b)b.disabled=true;
+ try{const response=await fetch("/api/client-password-help",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({organizationName:$("#client-help-organization").value.trim(),email:$("#client-help-email").value.trim().toLowerCase()}),cache:"no-store"});
+ const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||"The request could not be submitted.");
+ errorMessage("#client-help-message",data.message||"If the details match a registered client account, your request has been sent to Admin for review.");$("#client-help-message").classList.remove("error-message");$("#client-help-message").classList.add("success-message");e.target.reset();
+ }catch(error){errorMessage("#client-help-message",error.message||"Password assistance is unavailable.");}finally{if(b)b.disabled=false;}
+});
 $("#client-preview-form").addEventListener("submit",startClientPreview);
 $("#client-preview-signout").addEventListener("click",signout);
 $("#client-password-form").addEventListener("submit",changePassword);
@@ -622,7 +631,7 @@ async function init(){
  $("#client-year").textContent=String(new Date().getFullYear());
  try{
   await setup();const s=(await supabase.auth.getSession()).data.session;
-  if(s){try{await loadProfile();if(profile.must_change_password){show("client-password-view");}else await enter();return;}catch(e){await supabase.auth.signOut();show("client-login-view");errorMessage("#client-login-error",e.message);return;}}
+  if(s){try{await loadProfile();if(profile.must_change_password||new URLSearchParams(location.search).get("passwordRecovery")==="1"){show("client-password-view");}else await enter();return;}catch(e){await supabase.auth.signOut();show("client-login-view");errorMessage("#client-login-error",e.message);return;}}
   show("client-login-view");
  }catch(e){show("client-login-view");errorMessage("#client-login-error",e.message||"Could not connect to client access.");}
 }
