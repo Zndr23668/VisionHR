@@ -232,10 +232,11 @@ export default {
           return reply(403,{ok:false,error:"The registered account or workspace link is no longer active. Verify the client details before sending a reset."});
         }
         const cfg=config();
-        const reset=await fetch(cfg.url+"/auth/v1/recover",{
+        const recoveryUrl=cfg.url+"/auth/v1/recover?redirect_to="+encodeURIComponent(new URL("/client-portal/?passwordRecovery=1",request.url).toString());
+        const reset=await fetch(recoveryUrl,{
           method:"POST",
           headers:{apikey:cfg.publicKey,"Content-Type":"application/json"},
-          body:JSON.stringify({email:user.email,redirect_to:new URL("/client-portal/?passwordRecovery=1",request.url).toString()})
+          body:JSON.stringify({email:user.email})
         });
         if(!reset.ok){
           const detail=await reset.text();
