@@ -41,7 +41,16 @@
             <p id="client-login-error" class="error-message" role="alert" hidden></p>
             <button class="primary-button" type="submit">Sign in securely <span>→</span></button>
           </form>
-          <div class="manual-reset"><strong>Password assistance</strong><p>Contact your Visions HR representative for account access or a password reset. Accounts are created and managed by Visions HR.</p></div>
+          <div class="manual-reset"><button id="client-forgot-toggle" class="forgot-link" type="button">Forgot password?</button><p>Access requests are reviewed by the Visions HR Admin team.</p></div>
+          <form id="client-password-help-form" class="password-help-form" hidden>
+            <label for="client-help-organization">Organization name</label>
+            <input id="client-help-organization" type="text" autocomplete="organization" maxlength="200" required placeholder="Registered organization name">
+            <label for="client-help-email">Registered email address</label>
+            <input id="client-help-email" type="email" autocomplete="email" maxlength="254" required placeholder="name@company.com">
+            <p id="client-help-message" class="error-message" role="status" hidden></p>
+            <button class="primary-button" type="submit">Send access request <span>→</span></button>
+            <button id="client-help-cancel" class="forgot-link" type="button">Back to sign in</button>
+          </form>
         </div>
         <a class="back-link" href="/">← Back to the public website</a>
       </div>
@@ -106,11 +115,11 @@
             </div>
           </div>
           <div class="client-nav-group">
-            <p class="client-nav-group-title">Files & support</p>
+            <p class="client-nav-group-title">Files & documents</p>
             <div class="client-nav-items">
               <button data-client-view="documents">Documents to review <span id="pending-doc-count">0</span></button>
               <button data-client-view="uploads">Send a file</button>
-              <button data-client-view="support">Messages <span id="open-ticket-count">0</span></button>
+              
               <button data-client-view="updates">Tasks & updates</button>
             </div>
           </div>
@@ -127,6 +136,6 @@
   <footer>© <span id="client-year"></span> Visions Human Resource Services <span>·</span> Private client access</footer>
   <div id="client-modal-root"></div>
   <div id="client-toast" role="status" aria-live="polite"></div>
-  <script type="module" src="/assets/client-portal.js?v=20261218-isolated-auth-1"></script>
+  <script type="module" src="/assets/client-portal.js?v=20261230-password-help-services-1"></script>
 </body>
 </html>
