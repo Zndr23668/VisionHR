@@ -614,7 +614,7 @@ $("#client-forgot-toggle").addEventListener("click",()=>{$("#client-password-hel
 $("#client-help-cancel").addEventListener("click",()=>{$("#client-password-help-form").hidden=true;$("#client-login-form").hidden=false;});
 $("#client-password-help-form").addEventListener("submit",async e=>{
  e.preventDefault();errorMessage("#client-help-message","");const b=e.submitter;if(b)b.disabled=true;
- try{const response=await fetch("/api/client-password-help",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({organizationName:$("#client-help-organization").value.trim(),email:$("#client-help-email").value.trim().toLowerCase()}),cache:"no-store"});
+ try{const response=await fetch("/api/admin-users?passwordHelpRequest=1",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({organizationName:$("#client-help-organization").value.trim(),email:$("#client-help-email").value.trim().toLowerCase()}),cache:"no-store"});
  const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||"The request could not be submitted.");
  errorMessage("#client-help-message",data.message||"If the details match a registered client account, your request has been sent to Admin for review.");$("#client-help-message").classList.remove("error-message");$("#client-help-message").classList.add("success-message");e.target.reset();
  }catch(error){errorMessage("#client-help-message",error.message||"Password assistance is unavailable.");}finally{if(b)b.disabled=false;}
