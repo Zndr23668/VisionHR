@@ -116,12 +116,15 @@ export default {
       if (request.method === "GET") {
         const url = new URL(request.url);
         if (url.searchParams.get("portalClients") === "1") {
-          if (!canManageCrm) return reply(403, { ok: false, error: "Client management access is required." });
-          const users = await privilegedFetch(
-            "/rest/v1/admin_users?select=id,email,full_name,role,status,must_change_password&role=eq.client&status=eq.active&is_preview=eq.false&order=full_name.asc",
-            "GET"
-          );
-          return reply(200, { ok: true, users: users || [] });
+          if (!canManageUsers) return reply(403, { ok: false, error: "Administrator access is required." });
+          const users = await privilegedFetch("/rest/v1/admin_users?select=id,email,full_name,role,status,must_change_password,created_at&role=eq.client&is_preview=eq.false&order=full_name.asc", "GET");
+          const links = await privilegedFetch("/rest/v1/hr_client_portal_users?select=id,client_id,user_id,contact_name,email,status,is_primary", "GET");
+          return reply(200, { ok: true, users: users || [], links: links || [] });
+        }
+        if (url.searchParams.get("clientDirectory") === "1") {
+          if (!canManageUsers) return reply(403, { ok: false, error: "Administrator access is required." });
+          const clients = await privilegedFetch("/rest/v1/hr_clients?select=id,source_client_id,legal_name,display_name,main_email,status,portal_enabled,updated_at&order=legal_name.asc", "GET");
+          return reply(200, { ok: true, clients: clients || [] });
         }
         if (!canManageUsers) return reply(403, { ok: false, error: "Administrator access is required." });
         const users = await privilegedFetch(
@@ -202,6 +205,41 @@ export default {
           ok: true,
           user: { id, email, full_name: fullName, role, status: "active", must_change_password: true, crm_access: crmAccess }
         });
+      }
+
+      if (action === "update_client_org") {
+        if (!canManageUsers) return reply(403, { ok: false, error: "Administrator access is required." });
+        const clientId = String(body.clientId || "");
+        const legalName = String(body.legalName || "").trim().slice(0, 200);
+        const displayName = String(body.displayName || legalName).trim().slice(0, 200);
+        const email = String(body.email || "").trim().toLowerCase();
+        if (!/^[0-9a-f-]{36}$/i.test(clientId) || !legalName) return reply(400, { ok: false, error: "A valid client and organization name are required." });
+        if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply(400, { ok: false, error: "Enter a valid organization email address." });
+        const rows = await privilegedFetch("/rest/v1/hr_clients?id=eq." + encodeURIComponent(clientId) + "&select=id", "GET");
+        if (!Array.isArray(rows) || !rows.length) return reply(404, { ok: false, error: "Client organization was not found." });
+        await privilegedFetch("/rest/v1/hr_clients?id=eq." + encodeURIComponent(clientId), "PATCH", { legal_name: legalName, display_name: displayName, main_email: email || null, updated_by: actor.user.id, updated_at: new Date().toISOString() }, { Prefer: "return=minimal" });
+        await audit(request, actor, "update_client_organization", "hr_client", clientId, { legal_name: legalName, display_name: displayName, main_email: email });
+        return reply(200, { ok: true, message: "Client organization updated." });
+      }
+
+      if (action === "update_client_portal_user") {
+        if (!canManageUsers) return reply(403, { ok: false, error: "Administrator access is required." });
+        const id = String(body.id || "");
+        const fullName = String(body.fullName || "").trim().slice(0, 120);
+        const email = String(body.email || "").trim().toLowerCase();
+        const password = String(body.password || "");
+        if (!/^[0-9a-f-]{36}$/i.test(id) || !fullName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply(400, { ok: false, error: "Enter a valid portal user name and email." });
+        if (password && password.length < 12) return reply(400, { ok: false, error: "Temporary passwords must be at least 12 characters." });
+        const rows = await privilegedFetch("/rest/v1/admin_users?select=id,email,role,status&id=eq." + encodeURIComponent(id), "GET");
+        const existing = Array.isArray(rows) ? rows[0] : null;
+        if (!existing || existing.role !== "client") return reply(404, { ok: false, error: "Client portal user was not found." });
+        const authUpdate = { email, email_confirm: true, user_metadata: { full_name: fullName } };
+        if (password) authUpdate.password = password;
+        await updateAuthUser(id, authUpdate);
+        await privilegedFetch("/rest/v1/admin_users?id=eq." + encodeURIComponent(id), "PATCH", { email, full_name: fullName, ...(password ? { must_change_password: true } : {}) }, { Prefer: "return=minimal" });
+        await privilegedFetch("/rest/v1/hr_client_portal_users?user_id=eq." + encodeURIComponent(id), "PATCH", { email, contact_name: fullName }, { Prefer: "return=minimal" });
+        await audit(request, actor, password ? "update_portal_user_and_reset_password" : "update_portal_user", "admin_user", id, { email, full_name: fullName, password_reset: !!password });
+        return reply(200, { ok: true, message: password ? "Portal user details updated and temporary password set." : "Portal user details updated." });
       }
 
       if (action === "link_client" || action === "unlink_client") {
