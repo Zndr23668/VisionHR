@@ -121,6 +121,11 @@ export default {
           const links = await privilegedFetch("/rest/v1/hr_client_portal_users?select=id,client_id,user_id,contact_name,email,status,is_primary", "GET");
           return reply(200, { ok: true, users: users || [], links: links || [] });
         }
+        if (url.searchParams.get("passwordHelp") === "1") {
+          if (!canManageUsers) return reply(403, { ok: false, error: "Administrator access is required." });
+          const requests = await privilegedFetch("/rest/v1/hr_client_password_requests?select=id,organization_name,email,client_id,user_id,match_status,status,requested_at,reviewed_at&order=requested_at.desc&limit=200", "GET");
+          return reply(200, { ok: true, requests: requests || [] });
+        }
         if (url.searchParams.get("clientDirectory") === "1") {
           if (!canManageUsers) return reply(403, { ok: false, error: "Administrator access is required." });
           const clients = await privilegedFetch("/rest/v1/hr_clients?select=id,source_client_id,legal_name,display_name,main_email,status,portal_enabled,updated_at&order=legal_name.asc", "GET");
@@ -205,6 +210,41 @@ export default {
           ok: true,
           user: { id, email, full_name: fullName, role, status: "active", must_change_password: true, crm_access: crmAccess }
         });
+      }
+
+      if (action === "send_password_reset" || action === "dismiss_password_request") {
+        if (!canManageUsers) return reply(403, { ok: false, error: "Administrator access is required." });
+        const requestId=String(body.requestId||"");
+        if(!/^[0-9a-f-]{36}$/i.test(requestId))return reply(400,{ok:false,error:"Invalid password request."});
+        const found=await privilegedFetch("/rest/v1/hr_client_password_requests?select=id,email,client_id,user_id,match_status,status&id=eq."+encodeURIComponent(requestId),"GET");
+        const item=Array.isArray(found)?found[0]:null;
+        if(!item)return reply(404,{ok:false,error:"Password request was not found."});
+        if(action==="dismiss_password_request"){
+          await privilegedFetch("/rest/v1/hr_client_password_requests?id=eq."+encodeURIComponent(requestId),"PATCH",{status:"dismissed",reviewed_at:new Date().toISOString(),reviewed_by:actor.user.id},{Prefer:"return=minimal"});
+          await audit(request,actor,"dismiss_client_password_request","client_password_request",requestId,{});
+          return reply(200,{ok:true,message:"Password request dismissed."});
+        }
+        if(item.match_status!==true||!item.client_id||!item.user_id)return reply(403,{ok:false,error:"This request does not match an active registered client portal account. Do not send credentials."});
+        const users=await privilegedFetch("/rest/v1/admin_users?select=id,email,role,status&id=eq."+encodeURIComponent(item.user_id),"GET");
+        const user=Array.isArray(users)?users[0]:null;
+        const links=await privilegedFetch("/rest/v1/hr_client_portal_users?select=id,user_id,client_id,email,status&user_id=eq."+encodeURIComponent(item.user_id)+"&client_id=eq."+encodeURIComponent(item.client_id)+"&status=eq.active","GET");
+        if(!user||user.role!=="client"||user.status!=="active"||String(user.email||"").toLowerCase()!==String(item.email||"").toLowerCase()||!Array.isArray(links)||!links.some(x=>String(x.email||"").toLowerCase()===String(item.email||"").toLowerCase())){
+          return reply(403,{ok:false,error:"The registered account or workspace link is no longer active. Verify the client details before sending a reset."});
+        }
+        const cfg=config();
+        const reset=await fetch(cfg.url+"/auth/v1/recover",{
+          method:"POST",
+          headers:{apikey:cfg.publicKey,"Content-Type":"application/json"},
+          body:JSON.stringify({email:user.email,redirect_to:new URL("/client-portal/?passwordRecovery=1",request.url).toString()})
+        });
+        if(!reset.ok){
+          const detail=await reset.text();
+          console.error("Supabase recovery email failed:",detail.slice(0,300));
+          return reply(502,{ok:false,error:"Supabase could not send the password-reset email. Check the Auth email/SMTP configuration."});
+        }
+        await privilegedFetch("/rest/v1/hr_client_password_requests?id=eq."+encodeURIComponent(requestId),"PATCH",{status:"reset_email_sent",reviewed_at:new Date().toISOString(),reviewed_by:actor.user.id},{Prefer:"return=minimal"});
+        await audit(request,actor,"send_client_password_reset_email","client_password_request",requestId,{user_id:item.user_id,email:user.email});
+        return reply(200,{ok:true,message:"A secure password-reset email was sent to the registered client email address."});
       }
 
       if (action === "update_client_org") {
