@@ -396,3 +396,10 @@ footer span{padding:0 6px;color:#c5bdcc}
   .client-sidebar{gap:7px}
   .client-public-link{padding:10px 12px}
 }
+
+.forgot-link{border:0;background:transparent;color:var(--deep);font:600 11px "DM Sans",sans-serif;padding:8px 0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.password-help-form{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.password-help-form[hidden]{display:none}
+.password-help-form label{display:block;font-size:11px;font-weight:700;color:#554d61;margin:12px 0 6px}
+.password-help-form input{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:9px;padding:12px;font:12px "DM Sans",sans-serif;background:#fff}
+.success-message{display:block;background:#edf7f0;color:#286343;border-radius:9px;padding:10px;font-size:11px;margin:8px 0}
