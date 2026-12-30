@@ -891,11 +891,11 @@ async function openClientOrganizationModal(id) {
   overlay.addEventListener("click",event=>{if(event.target===overlay||event.target.closest("[data-org-modal-close]"))overlay.remove();});
   overlay.querySelector("#org-access-edit-form").addEventListener("submit",async event=>{
     event.preventDefault();const form=event.currentTarget,fd=new FormData(form);
-    try{await apiRequest("PATCH",{action:"update_client_org",clientId:id,legalName:fd.get("legalName"),displayName:fd.get("displayName"),email:fd.get("email")});toast("Organization details saved.");await renderClientAccess();await openClientOrganizationModal(id);}catch(error){toast(error.message,true);}
+    try{await apiRequest("PATCH",{action:"update_client_org",clientId:id,legalName:fd.get("legalName"),displayName:fd.get("displayName"),email:fd.get("email")});toast("Organization details saved.");overlay.remove();await renderClientAccess();await openClientOrganizationModal(id);}catch(error){toast(error.message,true);}
   });
   overlay.querySelector("#org-access-add-user-form").addEventListener("submit",async event=>{
     event.preventDefault();const form=event.currentTarget,fd=new FormData(form);
-    try{await apiRequest("POST",{role:"client",clientId:id,fullName:fd.get("fullName"),email:fd.get("email"),password:fd.get("password")});toast("Portal user added to this organization.");await renderClientAccess();await openClientOrganizationModal(id);}catch(error){toast(error.message,true);}
+    try{await apiRequest("POST",{role:"client",clientId:id,fullName:fd.get("fullName"),email:fd.get("email"),password:fd.get("password")});toast("Portal user added to this organization.");overlay.remove();await renderClientAccess();await openClientOrganizationModal(id);}catch(error){toast(error.message,true);}
   });
   overlay.querySelectorAll("[data-org-user-edit]").forEach(button=>button.addEventListener("click",async()=>{try{await editAdminPortalUser(button.dataset.orgUserEdit,false);overlay.remove();await openClientOrganizationModal(id);}catch(error){toast(error.message,true);}}));
   overlay.querySelectorAll("[data-org-user-reset]").forEach(button=>button.addEventListener("click",async()=>{try{await editAdminPortalUser(button.dataset.orgUserReset,true);overlay.remove();await openClientOrganizationModal(id);}catch(error){toast(error.message,true);}}));
