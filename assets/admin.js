@@ -849,7 +849,7 @@ async function renderUsers() {
     '</section>';
   const roleSelect = $("#new-user-role");
   const crmAccessField = $("[data-crm-access-field]");
-  const canManageCrm = currentProfile.role === "superadmin" || currentProfile.crm_access === true;
+  const canManageCrm = ["superadmin","admin"].includes(currentProfile.role) || currentProfile.crm_access === true;
   if (currentProfile.role !== "superadmin") roleSelect.querySelector('option[value="admin"]')?.remove();
   if (!canManageCrm) roleSelect.querySelector('option[value="client"]')?.remove();
   const syncCrmAccessField = () => {
@@ -865,13 +865,14 @@ async function renderClientAccess() {
   setHeading("Client access", "Central administration of client organizations, portal identities and credentials.", "ADMINISTRATION");
   const [d,p] = await Promise.all([apiRequest("GET", undefined, "?clientDirectory=1"), apiRequest("GET", undefined, "?portalClients=1")]);
   const clients=d.clients||[], users=p.users||[], links=p.links||[];
+  $("#heading-actions").innerHTML = '<button class="button primary" data-admin-portal-create type="button">＋ Create client login</button>';
   const cr=clients.map(c=>"<tr><td><strong>"+escapeHtml(c.legal_name||"Unnamed")+"</strong><small>"+escapeHtml(c.source_client_id||c.id)+"</small></td><td>"+escapeHtml(c.display_name||"—")+"</td><td>"+escapeHtml(c.main_email||"—")+"</td><td>"+badge(c.status)+"</td><td><button class=\"small-button\" data-admin-client-edit=\""+escapeHtml(c.id)+"\">Edit organization</button></td></tr>").join("");
   const ur=users.map(u=>{const orgs=links.filter(x=>x.user_id===u.id).map(x=>(clients.find(c=>c.id===x.client_id)||{}).legal_name||"Client workspace").join(", ");return "<tr><td><strong>"+escapeHtml(u.full_name||"Unnamed")+"</strong><small>"+escapeHtml(u.email)+"</small></td><td>"+escapeHtml(orgs||"Not linked")+"</td><td>"+badge(u.status)+"</td><td>"+(u.must_change_password?badge("password change required"):"—")+"</td><td><button class=\"small-button\" data-admin-portal-edit=\""+escapeHtml(u.id)+"\">Edit identity</button> <button class=\"small-button\" data-admin-portal-reset=\""+escapeHtml(u.id)+"\">Set credentials</button></td></tr>";}).join("");
   $("#view-content").innerHTML = "<div class=\"inline-note\"><strong>Centralized access:</strong> CRM staff and client users coordinate account changes with Admin/IT. Existing passwords are never displayed.</div>" +
     "<section class=\"table-panel\"><div class=\"table-toolbar\"><strong>Client organizations</strong><span>"+clients.length+" registered</span></div>"+(clients.length?"<div class=\"table-scroll\"><table class=\"data-table\"><thead><tr><th>Registered organization</th><th>Display name</th><th>Primary email</th><th>Status</th><th>Admin action</th></tr></thead><tbody>"+cr+"</tbody></table></div>":"<div class=\"empty-card\">No client organizations found.</div>")+"</section>" +
     "<section class=\"table-panel\"><div class=\"table-toolbar\"><strong>Client portal accounts</strong><span>"+users.length+" accounts</span></div>"+(users.length?"<div class=\"table-scroll\"><table class=\"data-table\"><thead><tr><th>Portal user</th><th>Workspace(s)</th><th>Status</th><th>Password state</th><th>Admin actions</th></tr></thead><tbody>"+ur+"</tbody></table></div>":"<div class=\"empty-card\">No client portal users found.</div>")+"</section>";
 }
-async function editAdminClient(id) {
+async function createAdminPortalUser() {\n const d=await apiRequest("GET",undefined,"?clientDirectory=1"),clients=d.clients||[];if(!clients.length)throw new Error("Create a client organization before adding its portal login.");\n const choice=window.prompt("Enter the exact organization name or client ID:\n"+clients.map(c=>(c.legal_name||c.display_name)+" · "+c.id).join("\n"));if(!choice)return;\n const client=clients.find(c=>c.id===choice||(c.legal_name||"").toLowerCase()===choice.toLowerCase()||(c.display_name||"").toLowerCase()===choice.toLowerCase());if(!client)throw new Error("Client organization not found. Copy its exact name or ID from the list.");\n const fullName=window.prompt("Portal user full name");if(!fullName)return;const email=window.prompt("Portal login email");if(!email)return;const password=window.prompt("Temporary password (at least 12 characters)");if(!password)return;\n await apiRequest("POST",{role:"client",clientId:client.id,fullName,email,password});toast("Client login created and assigned to "+(client.legal_name||client.display_name)+".");await renderClientAccess();\n}\nasync function editAdminClient(id) {
  const d=await apiRequest("GET",undefined,"?clientDirectory=1"),c=(d.clients||[]).find(x=>x.id===id);if(!c)throw new Error("Client not found.");
  const legalName=window.prompt("Registered organization name",c.legal_name||"");if(legalName===null)return;
  const displayName=window.prompt("Client display name",c.display_name||legalName);if(displayName===null)return;
@@ -1376,6 +1377,7 @@ document.addEventListener("click", async event => {
     await renderView(link.dataset.viewLink);
     return;
   }
+  const portalCreate=event.target.closest("[data-admin-portal-create]"); if(portalCreate){try{await createAdminPortalUser();}catch(e){toast(e.message,true);}return;}
   const clientEdit=event.target.closest("[data-admin-client-edit]"); if(clientEdit){try{await editAdminClient(clientEdit.dataset.adminClientEdit);}catch(e){toast(e.message,true);}return;}
   const portalEdit=event.target.closest("[data-admin-portal-edit]"); if(portalEdit){try{await editAdminPortalUser(portalEdit.dataset.adminPortalEdit,false);}catch(e){toast(e.message,true);}return;}
   const portalReset=event.target.closest("[data-admin-portal-reset]"); if(portalReset){try{await editAdminPortalUser(portalReset.dataset.adminPortalReset,true);}catch(e){toast(e.message,true);}return;}
