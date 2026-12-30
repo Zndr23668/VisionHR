@@ -99,8 +99,59 @@ async function updateAuthUser(id, data) {
   return privilegedFetch("/auth/v1/admin/users/" + encodeURIComponent(id), "PUT", data);
 }
 
+async function handlePublicPasswordHelp(request) {
+  try {
+    const body=await request.json();
+    const organizationName=String(body.organizationName||"").trim().slice(0,200);
+    const email=String(body.email||"").trim().toLowerCase().slice(0,254);
+    if(!organizationName||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+      return reply(400,{ok:false,error:"Enter your registered organization name and a valid email address."});
+    const forwarded=request.headers.get("x-forwarded-for")||"";
+    const ip=(forwarded.split(",")[0].trim()||request.headers.get("x-real-ip")||"unknown").slice(0,120);
+    const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ip));
+    const ipHash=Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,"0")).join("");
+    const since=new Date(Date.now()-15*60*1000).toISOString();
+    const recent=await privilegedFetch("/rest/v1/hr_client_password_requests?select=id&request_ip_hash=eq."+ipHash+"&requested_at=gte."+encodeURIComponent(since),"GET");
+    const generic="If the details match a registered client account, your request has been sent to the Admin team for review.";
+    if(Array.isArray(recent)&&recent.length>=5)return reply(200,{ok:true,message:generic});
+    const legalQuery=new URLSearchParams({select:"id,legal_name,display_name",legal_name:"ilike."+organizationName,limit:"10"});
+    const displayQuery=new URLSearchParams({select:"id,legal_name,display_name",display_name:"ilike."+organizationName,limit:"10"});
+    const [byLegal,byDisplay]=await Promise.all([
+      privilegedFetch("/rest/v1/hr_clients?"+legalQuery.toString(),"GET"),
+      privilegedFetch("/rest/v1/hr_clients?"+displayQuery.toString(),"GET")
+    ]);
+    const candidates=[...(Array.isArray(byLegal)?byLegal:[]),...(Array.isArray(byDisplay)?byDisplay:[])];
+    const client=candidates.find(c=>[c.legal_name,c.display_name].some(n=>String(n||"").trim().toLowerCase()===organizationName.toLowerCase()))||null;
+    let userId=null,clientId=null,matched=false;
+    if(client){
+      const linkQuery=new URLSearchParams({select:"user_id,client_id,email,status",client_id:"eq."+client.id,email:"ilike."+email,status:"eq.active"});
+      const links=await privilegedFetch("/rest/v1/hr_client_portal_users?"+linkQuery.toString(),"GET");
+      const link=Array.isArray(links)?links.find(x=>String(x.email||"").toLowerCase()===email):null;
+      if(link){
+        const userQuery=new URLSearchParams({select:"id,email,role,status",id:"eq."+link.user_id,role:"eq.client",status:"eq.active"});
+        const users=await privilegedFetch("/rest/v1/admin_users?"+userQuery.toString(),"GET");
+        const user=Array.isArray(users)?users.find(x=>String(x.email||"").toLowerCase()===email):null;
+        if(user){userId=user.id;clientId=client.id;matched=true;}
+      }
+    }
+    await privilegedFetch("/rest/v1/hr_client_password_requests","POST",{
+      organization_name:organizationName,email,client_id:clientId,user_id:userId,
+      match_status:matched,status:"new",request_ip_hash:ipHash
+    },{Prefer:"return=minimal"});
+    return reply(200,{ok:true,message:generic});
+  } catch(error) {
+    console.error("Client password-help request failed:",error?.message||"unknown");
+    return reply(503,{ok:false,error:"Password assistance is temporarily unavailable. Please try again later."});
+  }
+}
+
 export default {
   async fetch(request) {
+    const routeUrl=new URL(request.url);
+    if(routeUrl.searchParams.get("passwordHelpRequest")==="1"){
+      if(request.method!=="POST")return reply(405,{ok:false,error:"Method not allowed."});
+      return await handlePublicPasswordHelp(request);
+    }
     if (!["GET", "POST", "PATCH"].includes(request.method)) {
       return reply(405, { ok: false, error: "Method not allowed." });
     }
