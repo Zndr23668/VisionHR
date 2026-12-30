@@ -43,9 +43,10 @@ export default {
       if(Array.isArray(recent)&&recent.length>=5)
         return reply(200,{ok:true,message:"If the details match a registered client account, your request has been sent to the Admin team for review."});
 
-      const exact=encodeURIComponent(organizationName);
-      const byLegal=await db("/rest/v1/hr_clients?select=id,legal_name,display_name&legal_name=ilike."+exact+"&limit=10","GET");
-      const byDisplay=await db("/rest/v1/hr_clients?select=id,legal_name,display_name&display_name=ilike."+exact+"&limit=10","GET");
+      const legalQuery=new URLSearchParams({select:"id,legal_name,display_name",legal_name:"ilike."+organizationName,limit:"10"});
+      const displayQuery=new URLSearchParams({select:"id,legal_name,display_name",display_name:"ilike."+organizationName,limit:"10"});
+      const byLegal=await db("/rest/v1/hr_clients?"+legalQuery.toString(),"GET");
+      const byDisplay=await db("/rest/v1/hr_clients?"+displayQuery.toString(),"GET");
       const candidates=[...(Array.isArray(byLegal)?byLegal:[]),...(Array.isArray(byDisplay)?byDisplay:[])];
       const client=candidates.find(c=>[c.legal_name,c.display_name].some(n=>String(n||"").trim().toLowerCase()===organizationName.toLowerCase()))||null;
       let userId=null,clientId=null,matched=false;
