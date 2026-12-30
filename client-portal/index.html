@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#342653">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Client Portal | Visions Human Resource Services</title>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://icsmusgctlepdvzsunra.supabase.co" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/client-portal.css?v=20261230-password-help-2">
+</head>
+<body class="client-portal">
+  <header class="client-header">
+    <a href="/" class="client-brand"><img src="/wp-content/uploads/2026/05/New-Logo.png" alt="Visions Human Resource Services"><span>CLIENT PORTAL</span></a>
+    <div id="header-public-links"><a href="/contact-us/">Contact Visions</a><a href="/">Back to website</a></div>
+    <div id="header-user-actions" hidden><span id="client-user-email"></span><button id="client-signout" type="button">Sign out</button></div>
+  </header>
+  <main>
+    <section id="client-login-view" class="client-auth">
+      <div class="client-intro">
+        <p class="eyebrow">VISIONS HUMAN RESOURCE SERVICES</p>
+        <h1>Your HR support,<br><em>all in one place.</em></h1>
+        <p>Secure access to HR documents, agreements, service updates and direct support from your Visions HR team.</p>
+        <div class="client-assurance"><span>◇</span> PRIVATE CLIENT ACCESS</div>
+      </div>
+      <div class="client-login-wrap">
+        <div class="client-card">
+          <span class="card-mark">↗</span>
+          <p class="eyebrow">CLIENT ACCESS</p>
+          <h2>Welcome back.</h2>
+          <p class="muted">Sign in with the email address and password provided by Visions HR.</p>
+          <form id="client-login-form">
+            <label for="client-email">Email address</label>
+            <input id="client-email" type="email" autocomplete="username" placeholder="you@company.com" required>
+            <label for="client-password">Password</label>
+            <input id="client-password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+            <p id="client-login-error" class="error-message" role="alert" hidden></p>
+            <button class="primary-button" type="submit">Sign in securely <span>→</span></button>
+          </form>
+          <div class="manual-reset"><button id="client-forgot-toggle" class="forgot-link" type="button">Forgot password?</button><p>Access requests are reviewed by the Visions HR Admin team.</p></div>
+          <form id="client-password-help-form" class="password-help-form" hidden>
+            <label for="client-help-organization">Organization name</label>
+            <input id="client-help-organization" type="text" autocomplete="organization" maxlength="200" required placeholder="Registered organization name">
+            <label for="client-help-email">Registered email address</label>
+            <input id="client-help-email" type="email" autocomplete="email" maxlength="254" required placeholder="name@company.com">
+            <p id="client-help-message" class="error-message" role="status" hidden></p>
+            <button class="primary-button" type="submit">Send access request <span>→</span></button>
+            <button id="client-help-cancel" class="forgot-link" type="button">Back to sign in</button>
+          </form>
+        </div>
+        <a class="back-link" href="/">← Back to the public website</a>
+      </div>
+    </section>
+
+    <section id="client-preview-view" class="client-preview-view" hidden>
+      <div class="client-card client-preview-card">
+        <span class="card-mark">◇</span>
+        <p class="eyebrow">SUPERADMIN · CLIENT PREVIEW</p>
+        <h2>Enter the client experience.</h2>
+        <p class="muted">Choose an organization and open the portal through a separate, restricted client account. This preview has client-user permissions only; it does not open the Admin Console or staff CRM.</p>
+        <form id="client-preview-form">
+          <label for="client-preview-client-select">Client organization</label>
+          <select id="client-preview-client-select" required></select>
+          <p id="client-preview-error" class="error-message" role="alert" hidden></p>
+          <button class="primary-button" type="submit">Enter as client user <span>→</span></button>
+        </form>
+        <button id="client-preview-signout" class="client-preview-signout" type="button">Sign out of superadmin account</button>
+      </div>
+    </section>
+
+    <section id="client-password-view" class="client-password-view" hidden>
+      <div class="client-card password-card">
+        <span class="card-mark">◇</span>
+        <p class="eyebrow">ACCOUNT SECURITY</p>
+        <h2>Change your temporary password</h2>
+        <p class="muted">Please set a personal password before accessing your client workspace.</p>
+        <form id="client-password-form">
+          <label for="client-new-password">New password</label>
+          <input id="client-new-password" type="password" minlength="12" required autocomplete="new-password">
+          <label for="client-confirm-password">Confirm new password</label>
+          <input id="client-confirm-password" type="password" minlength="12" required autocomplete="new-password">
+          <p id="client-password-error" class="error-message" hidden></p>
+          <button class="primary-button" type="submit">Save password <span>→</span></button>
+        </form>
+      </div>
+    </section>
+
+    <section id="client-workspace" class="client-workspace" hidden>
+      <div class="client-welcome">
+        <div><p class="eyebrow">CLIENT WORKSPACE</p><h1>Welcome, <span id="client-name">Client</span>.</h1><p id="client-company-name">Your private Visions HR workspace.</p></div>
+        <span class="account-status">Account active</span>
+      </div>
+      <div id="client-preview-banner" class="client-preview-banner" hidden><div><strong>Client-only preview session</strong><span>This is a separate client user account. Admin and staff CRM permissions are not active in this session.</span></div><button id="client-preview-exit" type="button">End preview</button></div>
+      <div class="client-portal-layout">
+        <aside class="client-sidebar" aria-label="Client navigation">
+        <nav class="client-side-nav" aria-label="Client portal sections">
+          <div class="client-nav-group">
+            <p class="client-nav-group-title">Home</p>
+            <div class="client-nav-items">
+              <button class="active" data-client-view="overview">Overview</button>
+              <button data-client-view="company">My company</button>
+            </div>
+          </div>
+          <div class="client-nav-group">
+            <p class="client-nav-group-title">People & HR</p>
+            <div class="client-nav-items">
+              <button data-client-view="people">Employees</button>
+              <button data-client-view="requests">Request HR help <span id="open-request-count">0</span></button>
+              <button data-client-view="services">Services</button>
+              <button data-client-view="calendar">Important dates</button>
+            </div>
+          </div>
+          <div class="client-nav-group">
+            <p class="client-nav-group-title">Files & documents</p>
+            <div class="client-nav-items">
+              <button data-client-view="documents">Documents to review <span id="pending-doc-count">0</span></button>
+              <button data-client-view="uploads">Send a file</button>
+              
+              <button data-client-view="updates">Tasks & updates</button>
+            </div>
+          </div>
+        </nav>
+          <a href="/" class="client-public-link">Front-end website <span>↗</span></a>
+        </aside>
+        <div class="client-main">
+          <div class="client-section-head"><div><p class="eyebrow" id="client-section-kicker">YOUR ACCOUNT</p><h2 id="client-section-title">Overview</h2><p id="client-section-description">Your HR service relationship at a glance.</p></div></div>
+          <div id="client-view-content" aria-live="polite"><div class="vh-skeleton" aria-hidden="true"><div class="vh-skeleton-grid"><div class="vh-skeleton-card"><div class="vh-skeleton-line short"></div><div class="vh-skeleton-line title"></div><div class="vh-skeleton-line medium"></div></div><div class="vh-skeleton-card"><div class="vh-skeleton-line short"></div><div class="vh-skeleton-line title"></div><div class="vh-skeleton-line medium"></div></div><div class="vh-skeleton-card"><div class="vh-skeleton-line short"></div><div class="vh-skeleton-line title"></div><div class="vh-skeleton-line medium"></div></div><div class="vh-skeleton-card"><div class="vh-skeleton-line short"></div><div class="vh-skeleton-line title"></div><div class="vh-skeleton-line medium"></div></div></div><div class="vh-skeleton-panel"><div class="vh-skeleton-line title"></div><div class="vh-skeleton-line long"></div><div class="vh-skeleton-line medium"></div><div class="vh-skeleton-line long"></div></div></div></div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer>© <span id="client-year"></span> Visions Human Resource Services <span>·</span> Private client access</footer>
+  <div id="client-modal-root"></div>
+  <div id="client-toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/assets/client-portal.js?v=20261230-password-help-services-3"></script>
+</body>
+</html>

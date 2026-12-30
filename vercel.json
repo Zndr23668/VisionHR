@@ -16,5 +16,95 @@
       "source": "/wp-json/:path*",
       "destination": "https://visionshr.com/wp-json/:path*"
     }
+  ],
+  "functions": {
+    "api/bootstrap.js": {
+      "maxDuration": 60,
+      "includeFiles": "supabase/migrations/20261215000000_visionhr_admin_cms.sql"
+    },
+    "api/admin-users.js": {
+      "maxDuration": 30
+    },
+    "api/config.js": {
+      "maxDuration": 10
+    },
+    "api/activity.js": {
+      "maxDuration": 15
+    },
+    "api/backups.js": {
+      "maxDuration": 60
+    },
+    "api/time-machine.js": {
+      "maxDuration": 60
+    },
+    "api/cron/time-machine.js": {
+      "maxDuration": 60
+    }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/time-machine",
+      "schedule": "0 18 * * *"
+    },
+    {
+      "path": "/api/activity",
+      "schedule": "15 18 * * *"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/assets/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300, stale-while-revalidate=86400"
+        }
+      ]
+    },
+    {
+      "source": "/wp-content/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300, stale-while-revalidate=86400"
+        }
+      ]
+    },
+    {
+      "source": "/wp-includes/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300, stale-while-revalidate=86400"
+        }
+      ]
+    },
+    {
+      "source": "/wp-content/uploads/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600, stale-while-revalidate=604800"
+        }
+      ]
+    },
+    {
+      "source": "/v4-motion.css",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/v4-motion.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    }
   ]
 }
