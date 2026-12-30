@@ -872,7 +872,22 @@ async function renderClientAccess() {
     "<section class=\"table-panel\"><div class=\"table-toolbar\"><strong>Client organizations</strong><span>"+clients.length+" registered</span></div>"+(clients.length?"<div class=\"table-scroll\"><table class=\"data-table\"><thead><tr><th>Registered organization</th><th>Display name</th><th>Primary email</th><th>Status</th><th>Admin action</th></tr></thead><tbody>"+cr+"</tbody></table></div>":"<div class=\"empty-card\">No client organizations found.</div>")+"</section>" +
     "<section class=\"table-panel\"><div class=\"table-toolbar\"><strong>Client portal accounts</strong><span>"+users.length+" accounts</span></div>"+(users.length?"<div class=\"table-scroll\"><table class=\"data-table\"><thead><tr><th>Portal user</th><th>Workspace(s)</th><th>Status</th><th>Password state</th><th>Admin actions</th></tr></thead><tbody>"+ur+"</tbody></table></div>":"<div class=\"empty-card\">No client portal users found.</div>")+"</section>";
 }
-async function createAdminPortalUser() {\n const d=await apiRequest("GET",undefined,"?clientDirectory=1"),clients=d.clients||[];if(!clients.length)throw new Error("Create a client organization before adding its portal login.");\n const choice=window.prompt("Enter the exact organization name or client ID:\n"+clients.map(c=>(c.legal_name||c.display_name)+" · "+c.id).join("\n"));if(!choice)return;\n const client=clients.find(c=>c.id===choice||(c.legal_name||"").toLowerCase()===choice.toLowerCase()||(c.display_name||"").toLowerCase()===choice.toLowerCase());if(!client)throw new Error("Client organization not found. Copy its exact name or ID from the list.");\n const fullName=window.prompt("Portal user full name");if(!fullName)return;const email=window.prompt("Portal login email");if(!email)return;const password=window.prompt("Temporary password (at least 12 characters)");if(!password)return;\n await apiRequest("POST",{role:"client",clientId:client.id,fullName,email,password});toast("Client login created and assigned to "+(client.legal_name||client.display_name)+".");await renderClientAccess();\n}\nasync function editAdminClient(id) {
+async function createAdminPortalUser() {
+ const d=await apiRequest("GET",undefined,"?clientDirectory=1"),clients=d.clients||[];
+ if(!clients.length)throw new Error("Create a client organization before adding its portal login.");
+ const sep=String.fromCharCode(10);
+ const choice=window.prompt("Enter the exact organization name or client ID:"+sep+clients.map(c=>(c.legal_name||c.display_name)+" · "+c.id).join(sep));
+ if(!choice)return;
+ const client=clients.find(c=>c.id===choice||(c.legal_name||"").toLowerCase()===choice.toLowerCase()||(c.display_name||"").toLowerCase()===choice.toLowerCase());
+ if(!client)throw new Error("Client organization not found. Copy its exact name or ID from the list.");
+ const fullName=window.prompt("Portal user full name");if(!fullName)return;
+ const email=window.prompt("Portal login email");if(!email)return;
+ const password=window.prompt("Temporary password (at least 12 characters)");if(!password)return;
+ await apiRequest("POST",{role:"client",clientId:client.id,fullName,email,password});
+ toast("Client login created and assigned to "+(client.legal_name||client.display_name)+".");
+ await renderClientAccess();
+}
+async function editAdminClient(id) {
  const d=await apiRequest("GET",undefined,"?clientDirectory=1"),c=(d.clients||[]).find(x=>x.id===id);if(!c)throw new Error("Client not found.");
  const legalName=window.prompt("Registered organization name",c.legal_name||"");if(legalName===null)return;
  const displayName=window.prompt("Client display name",c.display_name||legalName);if(displayName===null)return;
