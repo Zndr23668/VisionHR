@@ -358,7 +358,7 @@ async function clientDetail(){
  if(!activeClientId)return view("clients");
  const r=await supabase.from(table.clients).select("*").eq("id",activeClientId).single();if(r.error)throw r.error;const c=r.data;
  $("#heading-actions").innerHTML='<button class="button" data-client-edit="'+c.id+'">Edit account</button><button class="button primary" data-new-document="'+c.id+'">＋ Share document</button>';
- const tabs=[["overview","Overview"],["services","Services"],["lifecycle","Lifecycle"],["documents","Documents"],["portal","Portal users"],["support","Support"],["timeline","Timeline"]];
+ const tabs=[["overview","Overview"],["services","Services"],["lifecycle","Lifecycle"],["documents","Documents"],["support","Support"],["timeline","Timeline"]];
  const tabHtml=tabs.map(x=>'<button class="client-tab '+(clientTab===x[0]?"active":"")+'" data-client-tab="'+x[0]+'">'+x[1]+'</button>').join("");
  let content="";
  if(clientTab==="overview"){
@@ -679,7 +679,6 @@ document.addEventListener("click",async e=>{
   const editCalendar=e.target.closest("[data-edit-calendar]");if(editCalendar){const row=await supabase.from(table.calendar).select("*").eq("id",editCalendar.dataset.editCalendar).single();if(row.error)throw row.error;await calendarModal(row.data);return;}
   const ticket=e.target.closest("[data-open-ticket]");if(ticket){await ticketView(ticket.dataset.openTicket);return;}
   const newTicket=e.target.closest("[data-new-ticket]");if(newTicket){await createTicket(newTicket.dataset.newTicket);return;}
-  const unlink=e.target.closest("[data-unlink-user]");if(unlink){if(!confirm("Unlink this client portal login? The user account will remain active but will no longer access this client."))return;await adminRequest("PATCH",{action:"unlink_client",id:unlink.dataset.unlinkUser,clientId:activeClientId});toast("Client portal login unlinked.");await clientDetail();return;}
   if(e.target.closest("[data-retry]"))await view(currentView);
  }catch(err){toast(err.message||"The action could not be completed.",true);}
 });
