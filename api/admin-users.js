@@ -163,7 +163,7 @@ export default {
 
       if (request.method === "POST") {
         const role = String(body.role || "author");
-        if (role === "client" ? !canManageCrm : !canManageUsers) return reply(403, { ok: false, error: role === "client" ? "Client management access is required." : "Administrator access is required." });
+        if (role === "client" ? !(canManageCrm || canManageUsers) : !canManageUsers) return reply(403, { ok: false, error: role === "client" ? "Client management access is required." : "Administrator access is required." });
         const email = String(body.email || "").trim().toLowerCase();
         const fullName = String(body.fullName || "").trim().slice(0, 120);
         const password = String(body.password || "");
