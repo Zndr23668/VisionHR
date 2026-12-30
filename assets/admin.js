@@ -202,10 +202,10 @@ async function handleSetup(event) {
     if (button) button.disabled = false;
   }
 }
-async function apiRequest(method, body) {
+async function apiRequest(method, body, query = "") {
   const session = (await supabase.auth.getSession()).data.session;
   if (!session?.access_token) throw new Error("Please sign in again.");
-  const response = await fetch("/api/admin-users", {
+  const response = await fetch("/api/admin-users" + query, {
     method,
     headers: {
       "Content-Type": "application/json",
@@ -288,6 +288,7 @@ async function renderView(view) {
   const allowedClientImport = currentProfile.role === "superadmin" || currentProfile.crm_access === true;
   if (view === "client-import" && !allowedClientImport) view = "overview";
   if (view === "users" && !allowedAdmin) view = "overview";
+  if (view === "client-access" && !allowedAdmin) view = "overview";
   if ((view === "settings" || view === "integrations") && !allowedSettings) view = "overview";
   if (["audit", "analytics", "backups", "time-machine"].includes(view) && currentProfile.role !== "superadmin") view = "overview";
   if (view === "media" && !["superadmin", "admin", "maintainer", "editor"].includes(currentProfile.role)) view = "overview";
@@ -300,6 +301,7 @@ async function renderView(view) {
     if (view === "client-import") return await renderClientImport();
     if (view === "overview") return await renderOverview();
     if (view === "users") return await renderUsers();
+    if (view === "client-access") return await renderClientAccess();
     if (view === "settings") return await renderSettings();
     if (view === "integrations") return await renderIntegrations();
     if (view === "audit") return await renderAudit();
@@ -859,6 +861,29 @@ async function renderUsers() {
   syncCrmAccessField();
   $("#create-user-form").addEventListener("submit", createUser);
 }
+async function renderClientAccess() {
+  setHeading("Client access", "Central administration of client organizations, portal identities and credentials.", "ADMINISTRATION");
+  const [d,p] = await Promise.all([apiRequest("GET", undefined, "?clientDirectory=1"), apiRequest("GET", undefined, "?portalClients=1")]);
+  const clients=d.clients||[], users=p.users||[], links=p.links||[];
+  const cr=clients.map(c=>"<tr><td><strong>"+escapeHtml(c.legal_name||"Unnamed")+"</strong><small>"+escapeHtml(c.source_client_id||c.id)+"</small></td><td>"+escapeHtml(c.display_name||"—")+"</td><td>"+escapeHtml(c.main_email||"—")+"</td><td>"+badge(c.status)+"</td><td><button class=\"small-button\" data-admin-client-edit=\""+escapeHtml(c.id)+"\">Edit organization</button></td></tr>").join("");
+  const ur=users.map(u=>{const orgs=links.filter(x=>x.user_id===u.id).map(x=>(clients.find(c=>c.id===x.client_id)||{}).legal_name||"Client workspace").join(", ");return "<tr><td><strong>"+escapeHtml(u.full_name||"Unnamed")+"</strong><small>"+escapeHtml(u.email)+"</small></td><td>"+escapeHtml(orgs||"Not linked")+"</td><td>"+badge(u.status)+"</td><td>"+(u.must_change_password?badge("password change required"):"—")+"</td><td><button class=\"small-button\" data-admin-portal-edit=\""+escapeHtml(u.id)+"\">Edit identity</button> <button class=\"small-button\" data-admin-portal-reset=\""+escapeHtml(u.id)+"\">Set credentials</button></td></tr>";}).join("");
+  $("#view-content").innerHTML = "<div class=\"inline-note\"><strong>Centralized access:</strong> CRM staff and client users coordinate account changes with Admin/IT. Existing passwords are never displayed.</div>" +
+    "<section class=\"table-panel\"><div class=\"table-toolbar\"><strong>Client organizations</strong><span>"+clients.length+" registered</span></div>"+(clients.length?"<div class=\"table-scroll\"><table class=\"data-table\"><thead><tr><th>Registered organization</th><th>Display name</th><th>Primary email</th><th>Status</th><th>Admin action</th></tr></thead><tbody>"+cr+"</tbody></table></div>":"<div class=\"empty-card\">No client organizations found.</div>")+"</section>" +
+    "<section class=\"table-panel\"><div class=\"table-toolbar\"><strong>Client portal accounts</strong><span>"+users.length+" accounts</span></div>"+(users.length?"<div class=\"table-scroll\"><table class=\"data-table\"><thead><tr><th>Portal user</th><th>Workspace(s)</th><th>Status</th><th>Password state</th><th>Admin actions</th></tr></thead><tbody>"+ur+"</tbody></table></div>":"<div class=\"empty-card\">No client portal users found.</div>")+"</section>";
+}
+async function editAdminClient(id) {
+ const d=await apiRequest("GET",undefined,"?clientDirectory=1"),c=(d.clients||[]).find(x=>x.id===id);if(!c)throw new Error("Client not found.");
+ const legalName=window.prompt("Registered organization name",c.legal_name||"");if(legalName===null)return;
+ const displayName=window.prompt("Client display name",c.display_name||legalName);if(displayName===null)return;
+ const email=window.prompt("Organization primary email",c.main_email||"");if(email===null)return;
+ await apiRequest("PATCH",{action:"update_client_org",clientId:id,legalName,displayName,email});toast("Client organization updated.");await renderClientAccess();
+}
+async function editAdminPortalUser(id, resetOnly) {
+ const p=await apiRequest("GET",undefined,"?portalClients=1"),u=(p.users||[]).find(x=>x.id===id);if(!u)throw new Error("Client portal user not found.");
+ let fullName=u.full_name||"",email=u.email||"";if(!resetOnly){fullName=window.prompt("Portal user name",fullName);if(fullName===null)return;email=window.prompt("Portal login email",email);if(email===null)return;}
+ const password=window.prompt("Enter a new temporary password (12+ characters), or leave blank to keep the current password.","");if(password===null)return;
+ await apiRequest("PATCH",{action:"update_client_portal_user",id,fullName,email,password});toast(password?"Identity updated; temporary password issued.":"Portal identity updated.");await renderClientAccess();
+}
 async function renderSettings() {
   setHeading("Website settings", "Control core website identity and selected site behavior.", "ADMINISTRATION");
   const result = await supabase.from("admin_settings").select("key,value,description").in("key", ["site.general", "site.behavior"]);
@@ -1351,6 +1376,9 @@ document.addEventListener("click", async event => {
     await renderView(link.dataset.viewLink);
     return;
   }
+  const clientEdit=event.target.closest("[data-admin-client-edit]"); if(clientEdit){try{await editAdminClient(clientEdit.dataset.adminClientEdit);}catch(e){toast(e.message,true);}return;}
+  const portalEdit=event.target.closest("[data-admin-portal-edit]"); if(portalEdit){try{await editAdminPortalUser(portalEdit.dataset.adminPortalEdit,false);}catch(e){toast(e.message,true);}return;}
+  const portalReset=event.target.closest("[data-admin-portal-reset]"); if(portalReset){try{await editAdminPortalUser(portalReset.dataset.adminPortalReset,true);}catch(e){toast(e.message,true);}return;}
   const userAction = event.target.closest("[data-user-action]");
   if (userAction) {
     try { await handleUserAction(userAction.dataset.userAction, userAction.dataset.id); }
