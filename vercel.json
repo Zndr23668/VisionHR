@@ -1,19 +1,75 @@
 {
   "redirects": [
-    { "source": "/about", "destination": "/#about", "permanent": false },
-    { "source": "/about/", "destination": "/#about", "permanent": false },
-    { "source": "/services", "destination": "/#services", "permanent": false },
-    { "source": "/services/", "destination": "/#services", "permanent": false },
-    { "source": "/services/compliance/", "destination": "/#compliance", "permanent": false },
-    { "source": "/services/recruiting/", "destination": "/#recruiting", "permanent": false },
-    { "source": "/services/training/", "destination": "/#training", "permanent": false },
-    { "source": "/services/investigations/", "destination": "/#investigations", "permanent": false },
-    { "source": "/services/handbooks/", "destination": "/#handbooks", "permanent": false },
-    { "source": "/services/retainer-program/", "destination": "/#retainer", "permanent": false },
-    { "source": "/news", "destination": "/#news", "permanent": false },
-    { "source": "/news/", "destination": "/#news", "permanent": false },
-    { "source": "/contact-us", "destination": "/#contact", "permanent": false },
-    { "source": "/contact-us/", "destination": "/#contact", "permanent": false }
+    {
+      "source": "/about",
+      "destination": "/#about",
+      "permanent": false
+    },
+    {
+      "source": "/about/",
+      "destination": "/#about",
+      "permanent": false
+    },
+    {
+      "source": "/services",
+      "destination": "/#services",
+      "permanent": false
+    },
+    {
+      "source": "/services/",
+      "destination": "/#services",
+      "permanent": false
+    },
+    {
+      "source": "/services/compliance/",
+      "destination": "/#compliance",
+      "permanent": false
+    },
+    {
+      "source": "/services/recruiting/",
+      "destination": "/#recruiting",
+      "permanent": false
+    },
+    {
+      "source": "/services/training/",
+      "destination": "/#training",
+      "permanent": false
+    },
+    {
+      "source": "/services/investigations/",
+      "destination": "/#investigations",
+      "permanent": false
+    },
+    {
+      "source": "/services/handbooks/",
+      "destination": "/#handbooks",
+      "permanent": false
+    },
+    {
+      "source": "/services/retainer-program/",
+      "destination": "/#retainer",
+      "permanent": false
+    },
+    {
+      "source": "/news",
+      "destination": "/#news",
+      "permanent": false
+    },
+    {
+      "source": "/news/",
+      "destination": "/#news",
+      "permanent": false
+    },
+    {
+      "source": "/contact-us",
+      "destination": "/#contact",
+      "permanent": false
+    },
+    {
+      "source": "/contact-us/",
+      "destination": "/#contact",
+      "permanent": false
+    }
   ],
   "rewrites": [
     {
@@ -37,14 +93,108 @@
     {
       "source": "/v3-visionhr.css",
       "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
       ]
     },
     {
       "source": "/v3-visionhr.js",
       "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
       ]
+    },
+    {
+      "source": "/assets/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300, stale-while-revalidate=86400"
+        }
+      ]
+    },
+    {
+      "source": "/wp-content/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300, stale-while-revalidate=86400"
+        }
+      ]
+    },
+    {
+      "source": "/wp-includes/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300, stale-while-revalidate=86400"
+        }
+      ]
+    },
+    {
+      "source": "/wp-content/uploads/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600, stale-while-revalidate=604800"
+        }
+      ]
+    },
+    {
+      "source": "/v4-motion.css",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/v4-motion.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    }
+  ],
+  "functions": {
+    "api/bootstrap.js": {
+      "maxDuration": 60,
+      "includeFiles": "supabase/migrations/20261215000000_visionhr_admin_cms.sql"
+    },
+    "api/admin-users.js": {
+      "maxDuration": 30
+    },
+    "api/config.js": {
+      "maxDuration": 10
+    },
+    "api/activity.js": {
+      "maxDuration": 15
+    },
+    "api/backups.js": {
+      "maxDuration": 60
+    },
+    "api/time-machine.js": {
+      "maxDuration": 60
+    },
+    "api/cron/time-machine.js": {
+      "maxDuration": 60
+    }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/time-machine",
+      "schedule": "0 18 * * *"
+    },
+    {
+      "path": "/api/activity",
+      "schedule": "15 18 * * *"
     }
   ]
 }
