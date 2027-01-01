@@ -94,6 +94,7 @@ async function loadConfig() {
   const response = await fetch("/api/config", { cache: "no-store" });
   const data = await response.json();
   if (!response.ok || !data.ok) throw new Error(data.error || "Could not load the database settings.");
+  if (!data.url || !data.publishableKey) throw new Error("Admin sign-in is not configured. The Supabase project URL or publishable key is missing from the deployment settings.");
   supabase = createClient(data.url, data.publishableKey, {
     auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: false, storageKey: "visionhr-admin-auth" }
   });
@@ -144,6 +145,12 @@ async function enterWorkspace() {
 }
 async function handleLogin(event) {
   event.preventDefault();
+  if (!supabase || !supabase.auth) {
+    const errorEl = $("#login-error");
+    errorEl.textContent = "Admin sign-in could not initialize. Refresh the page; if this continues, the deployment Supabase public settings need to be restored.";
+    errorEl.hidden = false;
+    return;
+  }
   const errorEl = $("#login-error");
   errorEl.hidden = true;
   const email = $("#login-email").value.trim().toLowerCase();
