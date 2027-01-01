@@ -996,3 +996,49 @@ h1 em,h2 em { color:var(--purple);font-family:"DM Serif Display",Georgia,serif;f
 .footer-details .footer-private-link:focus-visible {
   color: rgba(255,255,255,.76);
 }
+
+
+/* Testimonials — soft, editorial backdrop */
+.testimonials-section {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 12% 18%, rgba(255,255,255,.96) 0, rgba(255,255,255,0) 38%),
+    radial-gradient(ellipse at 88% 82%, rgba(191,174,218,.34) 0, rgba(191,174,218,0) 42%),
+    linear-gradient(118deg, #f4f0f8 0%, #e9e2f0 48%, #f7f4f8 100%);
+}
+.testimonials-section::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: min(48vw, 620px);
+  aspect-ratio: 1;
+  top: -42%;
+  right: -9%;
+  border: 1px solid rgba(112,83,145,.12);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 34px rgba(255,255,255,.13),
+    0 0 0 78px rgba(112,83,145,.045),
+    0 0 0 132px rgba(255,255,255,.12);
+  pointer-events: none;
+}
+.testimonials-section .section-heading,
+.testimonials-section .testimonials-grid {
+  position: relative;
+  z-index: 1;
+}
+.testimonials-section .testimonial-card {
+  background: rgba(255,255,255,.88);
+  border-color: rgba(112,83,145,.16);
+  box-shadow: 0 16px 42px rgba(55,39,73,.055);
+  backdrop-filter: blur(8px);
+}
+@media (max-width: 640px) {
+  .testimonials-section::before {
+    width: 88vw;
+    top: -16%;
+    right: -42%;
+  }
+}
