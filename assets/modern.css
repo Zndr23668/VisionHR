@@ -1110,3 +1110,17 @@ h1 em,h2 em { color:var(--purple);font-family:"DM Serif Display",Georgia,serif;f
 @media (max-width: 640px) {
   .services-grid .service-card { min-height: 245px; }
 }
+
+/* Keep the Retainer Program tile exactly aligned with the other service cards */
+.services-grid > .service-card-featured {
+  height: 310px;
+  min-height: 310px;
+  max-height: 310px;
+}
+@media (max-width: 640px) {
+  .services-grid > .service-card-featured {
+    height: 245px;
+    min-height: 245px;
+    max-height: 245px;
+  }
+}
