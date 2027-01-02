@@ -1196,3 +1196,26 @@ h1 em,h2 em { color:var(--purple);font-family:"DM Serif Display",Georgia,serif;f
 @media (max-width: 480px) {
   .social-feed-heading { align-items:flex-start; flex-direction:column; }
 }
+
+
+/* Social Feed: visual, media-led horizontal cards */
+.social-feed-pane { padding:32px; border-radius:18px; background:linear-gradient(145deg,#f8f5fb 0%,#fff 72%); }
+.social-feed-heading { align-items:flex-end; }
+.social-feed-intro { margin:10px 0 0; color:#777082; font-size:12px; }
+.social-demo-label { border-radius:999px; background:#fff; }
+.social-feed-grid { align-items:stretch; gap:18px; padding:4px 3px 18px; }
+.social-post { flex:0 0 clamp(300px,34%,370px); overflow:hidden; padding:0; border:1px solid #e8e1ed; border-radius:14px; box-shadow:0 8px 24px rgba(47,35,69,.06); }
+.social-post-top { min-height:68px; padding:14px 16px; }
+.social-avatar { border-radius:11px; }
+.social-post-image { display:block; width:100%; height:190px; object-fit:cover; background:#eee9f3; }
+.social-post-copy { padding:17px 18px 5px; }
+.social-topic { color:var(--purple); font-size:8px; font-weight:800; letter-spacing:.13em; }
+.social-post p { margin:8px 0 14px; font-size:11px; line-height:1.75; }
+.social-post-footer { margin:0 18px; padding:12px 0 15px; }
+.social-feed-hint { display:flex; align-items:center; justify-content:flex-end; gap:12px; color:#8c8099; font-size:9px; font-weight:700; letter-spacing:.13em; }
+.social-feed-hint span:last-child { color:var(--purple); font-size:17px; }
+@media (max-width:760px) {
+  .social-feed-pane { padding:22px 16px; border-radius:14px; }
+  .social-post { flex-basis:min(84vw,350px); }
+  .social-post-image { height:180px; }
+}
