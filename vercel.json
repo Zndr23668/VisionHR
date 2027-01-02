@@ -96,31 +96,6 @@
       "permanent": true
     },
     {
-      "source": "/services/compliance/:path*",
-      "destination": "/our-services/",
-      "permanent": true
-    },
-    {
-      "source": "/services/recruiting/:path*",
-      "destination": "/our-services/",
-      "permanent": true
-    },
-    {
-      "source": "/services/training/:path*",
-      "destination": "/our-services/",
-      "permanent": true
-    },
-    {
-      "source": "/services/investigations/:path*",
-      "destination": "/our-services/",
-      "permanent": true
-    },
-    {
-      "source": "/services/handbooks/:path*",
-      "destination": "/our-services/",
-      "permanent": true
-    },
-    {
       "source": "/backend-portal/:path*",
       "destination": "/admin/",
       "permanent": true
