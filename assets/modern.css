@@ -752,7 +752,7 @@ h1 em,h2 em { color:var(--purple);font-family:"DM Serif Display",Georgia,serif;f
 .footer-main { grid-template-columns: 150px 1fr 2fr; align-items: start; }
 .footer-details {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: 1.05fr 1fr 1fr 1fr;
   gap: 18px;
 }
 .footer-details > div { display: flex; flex-direction: column; gap: 6px; }
