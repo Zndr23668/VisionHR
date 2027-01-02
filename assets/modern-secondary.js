@@ -64,21 +64,22 @@
     '<a class="brand" href="/" aria-label="Visions Human Resource Services home"><img src="/wp-content/uploads/2026/05/New-Logo.png" alt="Visions Human Resource Services"></a>',
     '<button class="menu-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="primary-nav"><span></span><span></span></button>',
     '<nav class="primary-nav" id="primary-nav" aria-label="Main navigation">',
-    '<a class="nav-home" href="/">Home</a><a href="/about-us/">About</a>',
+    '<a class="nav-home" href="/">Home</a><a href="/about/">About</a>',
     '<details class="nav-dropdown"><summary aria-haspopup="true">Services <span class="dropdown-chevron" aria-hidden="true">⌄</span></summary><div class="dropdown-panel">',
-    '<a class="dropdown-overview" href="/our-services/">All services <span>↗</span></a><a href="/service-plus/">Retainer Program</a><a href="/startup-hr-consulting/">Startup &amp; HR Consulting</a><a href="/accounting-tax-help/">Accounting &amp; Tax Help</a><a href="/ai-integration/">AI Integration</a>',
-    '</div></details><a href="/blog-list/">News</a>',
+    '<a class="dropdown-overview" href="/our-services/">All services <span>↗</span></a><a href="/services/compliance/">Compliance</a><a href="/services/recruiting/">Recruiting</a><a href="/services/training/">Training</a><a href="/services/investigations/">Investigations</a><a href="/services/handbooks/">Handbooks</a>',
+    '</div></details><a href="/retainer-program/">Retainer Program</a><a href="/news/">News</a>',
     '<a class="nav-portal" href="/client-portal/">Client Portal <span aria-hidden="true">↗</span></a>',
     '<a class="nav-cta" href="/contact-us/">Contact Us <span aria-hidden="true">↗</span></a></nav></div></header>'
   ].join('');
   const footerHtml = [
     '<footer class="modern-secondary-footer"><div class="container footer-main">',
     '<a class="brand-footer" href="/" aria-label="Visions Human Resource Services home"><img src="/wp-content/uploads/2026/05/New-Logo.png" alt="Visions Human Resource Services"></a>',
-    '<p class="footer-copy">Trusted HR support focused on people, compliance, and practical business solutions.</p>',
-    '<div class="footer-details"><div><strong>Offices</strong><span>68 N Plank Rd., 2nd FL, Newburgh, NY 12550</span><span>2180 Waterview Dr Unit 1014, North Myrtle Beach, SC 29582</span></div>',
-    '<div><strong>Services</strong><a href="/our-services/">Explore our services</a><a href="/service-plus/">Retainer Program</a><a href="/blog-list/">News &amp; Updates</a></div>',
-    '<div><strong>Get in Touch</strong><a href="tel:+18434270837">+1 843 427 0837</a><a href="mailto:info@visionshr.com">info@visionshr.com</a><a href="/contact-us/">Contact Us</a></div></div></div>',
-    '<div class="container footer-bottom"><div class="footer-bottom-inner"><span>© <span id="modern-secondary-year">2026</span> Visions Human Resource Services. All rights reserved.</span><a href="#top">Back to top ↑</a></div></div></footer>'
+    '<p class="footer-copy">Practical, people-first HR guidance for stronger workplaces, confident leaders, and growing businesses.</p>',
+    '<div class="footer-details">',
+    '<div><strong>Explore</strong><a href="/about/">About Visions</a><a href="/our-team/">Our Team</a><a href="/faqs/">FAQs</a><a href="/news/">News &amp; Updates</a><a href="/privacy-policy/">Privacy Policy</a></div>',
+    '<div><strong>Services</strong><a href="/our-services/">All Services</a><a href="/services/compliance/">HR Compliance</a><a href="/services/recruiting/">Recruiting</a><a href="/services/training/">Training</a><a href="/services/investigations/">Investigations</a><a href="/services/handbooks/">Employee Handbooks</a><a href="/retainer-program/">Retainer Program</a></div>',
+    '<div><strong>Connect</strong><a href="/contact-us/">Contact Us</a><a href="tel:+18434270837">+1 843 427 0837</a><a href="mailto:info@visionshr.com">info@visionshr.com</a><a href="/client-portal/">Client Portal</a><a href="/visionhr-crm/">CRM Portal</a></div>',
+    '</div></div><div class="container footer-bottom"><div class="footer-bottom-inner"><span>© <span id="modern-secondary-year">2027</span> Visions Human Resource Services. All rights reserved.</span><a href="#top">Back to top ↑</a></div></div></footer>'
   ].join('');
   const titleMeta = document.querySelector('meta[property="og:title"]');
   let pageTitle = (titleMeta && titleMeta.content) || document.title || 'Visions Human Resource Services';
