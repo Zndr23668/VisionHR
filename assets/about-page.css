@@ -1,0 +1,68 @@
+/* About page — uses the shared VisionHR tokens and header/footer system. */
+.about-page { overflow: hidden; }
+.about-page .about-hero { padding: clamp(58px,7vw,96px) 0 76px; background: linear-gradient(120deg,#f7f4fa 0%,#fff 68%); }
+.about-hero-grid { display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:clamp(40px,7vw,92px); }
+.about-hero-copy h1 { max-width:650px;font-size:clamp(42px,5.3vw,68px);line-height:1.03;letter-spacing:-.055em;margin:14px 0 22px; }
+.about-hero-copy h1 em,.about-page h2 em { color:var(--purple);font-family:"DM Serif Display",Georgia,serif;font-weight:400; }
+.about-hero-copy .hero-lead { max-width:570px;color:var(--ink-soft);font-size:17px;line-height:1.8; }
+.about-founded { display:flex;align-items:center;gap:14px;margin-top:38px; }
+.about-founded-mark { display:grid;place-items:center;width:54px;height:54px;border:1px solid #d9d0e5;border-radius:50%;color:var(--purple);font-size:13px;font-weight:800; }
+.about-founded strong,.about-founded small { display:block; }
+.about-founded strong { font-size:13px; }.about-founded small { color:var(--muted);font-size:11px;margin-top:3px; }
+.about-hero-visual { position:relative;min-height:510px; }
+.about-hero-visual:before { content:"";position:absolute;inset:24px -18px -18px 24px;background:#e9e2f1; }
+.about-hero-visual img { position:relative;width:100%;height:510px;object-fit:cover; }
+.about-image-note { position:absolute;right:-18px;bottom:28px;display:flex;flex-direction:column;gap:8px;padding:22px 26px;background:#fff;box-shadow:var(--shadow);max-width:255px; }
+.about-image-note span { color:var(--purple);font-size:9px;font-weight:800;letter-spacing:.14em; }
+.about-image-note strong { color:var(--ink);font-size:20px;line-height:1.25; }
+.about-intro-grid { display:grid;grid-template-columns:.85fr 1.15fr;gap:clamp(40px,8vw,110px); }
+.about-page h2 { font-size:clamp(30px,3.7vw,46px);line-height:1.12;letter-spacing:-.045em;margin:12px 0 20px; }
+.about-section-label h2 { max-width:440px; }
+.about-intro-copy p,.about-mission-copy p,.about-founder-copy p,.about-commitment-heading>p:not(.eyebrow) { color:var(--ink-soft);font-size:14px;line-height:1.9; }
+.about-intro-copy .about-lead,.about-founder-copy .about-lead { color:var(--ink);font-size:18px;line-height:1.7; }
+.about-stat-row { display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:34px;padding-top:24px;border-top:1px solid var(--line); }
+.about-stat-row strong,.about-stat-row span { display:block; }.about-stat-row strong { color:var(--purple);font-size:23px;letter-spacing:-.04em; }.about-stat-row span { color:var(--muted);font-size:10px;margin-top:4px; }
+.about-mission { padding:78px 0;background:var(--lavender-light); }
+.about-mission-grid { display:grid;grid-template-columns:1fr 1fr;gap:clamp(42px,8vw,105px);align-items:center; }
+.about-mission-image { height:440px;overflow:hidden; }.about-mission-image img { width:100%;height:100%;object-fit:cover; }
+.about-mission-copy { max-width:520px; }
+.about-founder-grid { display:grid;grid-template-columns:1.1fr .9fr;gap:clamp(44px,8vw,110px);align-items:center; }
+.about-founder-copy h2 { max-width:540px; }.about-founder-copy h2 em { display:block;font-size:.65em;margin-top:8px; }
+.about-expertise { display:grid;grid-template-columns:1fr 1fr;gap:9px 18px;margin:18px 0 24px;padding:0;list-style:none; }
+.about-expertise li { position:relative;padding-left:20px;color:var(--ink-soft);font-size:13px; }.about-expertise li:before { content:"";position:absolute;left:0;top:.7em;width:7px;height:7px;background:var(--purple);border-radius:50%; }
+.text-link { display:inline-flex;align-items:center;gap:10px;color:var(--purple);font-size:12px;font-weight:800; }.text-link:hover { color:var(--purple-deep); }
+.about-founder-visual { position:relative; }.about-founder-visual img { width:100%;height:500px;object-fit:cover; }
+.about-founder-caption { position:absolute;left:-24px;bottom:28px;display:flex;flex-direction:column;gap:4px;padding:18px 22px;background:#fff;box-shadow:var(--shadow); }.about-founder-caption strong { font-size:13px; }.about-founder-caption span { color:var(--muted);font-size:11px; }
+.about-commitment { padding:88px 0;background:#292039;color:#fff; }
+.about-commitment-heading { max-width:740px;margin-bottom:40px; }.about-commitment-heading h2 { color:#fff; }.about-commitment-heading h2 em { color:#d5c6eb; }.about-commitment-heading>p:not(.eyebrow) { color:rgba(255,255,255,.72); }
+.about-commitment-grid { display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid rgba(255,255,255,.2);border-bottom:1px solid rgba(255,255,255,.2); }
+.about-commitment-grid article { padding:28px 28px 30px 0; }.about-commitment-grid article+article { padding-left:28px;border-left:1px solid rgba(255,255,255,.2); }
+.about-commitment-grid article>span { color:#cbb9e2;font-size:11px;font-weight:800; }.about-commitment-grid h3 { margin:16px 0 8px;color:#fff;font-size:19px; }.about-commitment-grid p { margin:0;color:rgba(255,255,255,.68);font-size:12px;line-height:1.8; }
+.about-commitment-close { max-width:800px;margin:28px 0 0;color:rgba(255,255,255,.8);font-size:13px;line-height:1.8; }
+.about-testimonial-grid { display:grid;grid-template-columns:.7fr 1.3fr;gap:70px;align-items:start; }
+.about-testimonial figure { margin:0;padding:34px 38px;background:#f7f4fa;border:1px solid var(--line); }
+.about-testimonial blockquote { margin:0;color:var(--ink);font-family:"DM Serif Display",Georgia,serif;font-size:clamp(19px,2vw,24px);line-height:1.55; }
+.about-testimonial figcaption { display:flex;align-items:center;gap:15px;margin-top:28px;padding-top:22px;border-top:1px solid var(--line); }
+.about-testimonial figcaption img { width:56px;height:56px;object-fit:contain;background:#fff;padding:5px;border-radius:50%; }
+.about-testimonial figcaption strong,.about-testimonial figcaption small { display:block; }.about-testimonial figcaption strong { font-size:12px; }.about-testimonial figcaption small { color:var(--muted);font-size:10px;margin-top:4px; }
+.about-cta { padding:64px 0;background:#f0ebf5; }.about-cta-inner { display:flex;align-items:center;justify-content:space-between;gap:32px; }.about-cta h2 { margin-bottom:8px; }.about-cta p:not(.eyebrow) { margin:0;color:var(--ink-soft);font-size:13px; }
+.about-page .site-footer { background:#211832;color:#fff;padding-top:48px; }.about-page .footer-main { display:grid;grid-template-columns:140px minmax(140px,.8fr) 1.6fr;gap:34px;padding-bottom:38px; }
+.about-page .brand-footer img { width:140px;background:#fff;padding:7px; }.about-page .footer-copy p { max-width:250px;color:rgba(255,255,255,.65);font-size:11px;line-height:1.8; }
+.about-page .footer-links { display:grid;grid-template-columns:repeat(3,1fr);gap:22px; }.about-page .footer-links>div { display:flex;flex-direction:column;align-items:flex-start;gap:8px; }.about-page .footer-links strong { margin-bottom:4px;color:#eee7f5;font-size:11px; }.about-page .footer-links a,.about-page .footer-bottom { color:rgba(255,255,255,.65);font-size:10px; }.about-page .footer-links a:hover,.about-page .footer-bottom a:hover { color:#fff; }
+.about-page .footer-bottom { display:flex;justify-content:space-between;gap:20px;padding:18px 0 22px;border-top:1px solid rgba(255,255,255,.17); }
+@media(max-width:900px) {
+ .about-hero-grid,.about-intro-grid,.about-mission-grid,.about-founder-grid,.about-testimonial-grid { grid-template-columns:1fr; }
+ .about-hero-grid { gap:42px; }.about-hero-visual { min-height:380px;margin-right:16px; }.about-hero-visual img { height:380px; }
+ .about-mission-image { height:360px; }.about-founder-visual img { height:400px; }.about-testimonial-grid { gap:24px; }
+ .about-page .footer-main { grid-template-columns:130px 1fr; }.about-page .footer-links { grid-column:1/-1; }
+}
+@media(max-width:620px) {
+ .about-page .about-hero { padding:46px 0 56px; }.about-hero-copy h1 { font-size:43px; }
+ .about-hero-visual { min-height:300px; }.about-hero-visual img { height:300px; }.about-image-note { right:-12px;bottom:16px;max-width:205px;padding:16px; }
+ .about-stat-row { gap:8px; }.about-stat-row strong { font-size:19px; }.about-stat-row span { font-size:9px; }
+ .about-mission { padding:54px 0; }.about-mission-image { height:280px; }
+ .about-founder-visual img { height:330px; }.about-founder-caption { left:-10px;bottom:14px; }
+ .about-commitment { padding:60px 0; }.about-commitment-grid { grid-template-columns:1fr; }.about-commitment-grid article,.about-commitment-grid article+article { padding:22px 0;border-left:0; }.about-commitment-grid article+article { border-top:1px solid rgba(255,255,255,.2); }
+ .about-testimonial figure { padding:24px; }.about-cta-inner { align-items:flex-start;flex-direction:column; }
+ .about-page .footer-main { grid-template-columns:1fr;gap:18px; }.about-page .footer-links { grid-template-columns:1fr 1fr; }.about-page .footer-bottom { flex-direction:column; }
+}
