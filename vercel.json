@@ -91,6 +91,11 @@
   ],
   "redirects": [
     {
+      "source": "/about-us/:path*",
+      "destination": "/about/",
+      "permanent": true
+    },
+    {
       "source": "/services/retainer-program/:path*",
       "destination": "/retainer-program/",
       "permanent": true
