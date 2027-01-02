@@ -1150,8 +1150,33 @@ h1 em,h2 em { color:var(--purple);font-family:"DM Serif Display",Georgia,serif;f
   font-weight:700;
   letter-spacing:.12em;
 }
-.social-feed-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
-.social-post { min-width:0; display:flex; flex-direction:column; padding:20px; border:1px solid #e8e1ed; background:#fff; }
+.social-feed-grid {
+  display:flex;
+  gap:16px;
+  overflow-x:auto;
+  overflow-y:hidden;
+  padding:2px 2px 16px;
+  scroll-snap-type:x mandatory;
+  scroll-padding-inline:2px;
+  overscroll-behavior-x:contain;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;
+  scrollbar-color:#b9a9ca #eee9f3;
+}
+.social-feed-grid::-webkit-scrollbar { height:7px; }
+.social-feed-grid::-webkit-scrollbar-track { background:#eee9f3; border-radius:99px; }
+.social-feed-grid::-webkit-scrollbar-thumb { background:#b9a9ca; border-radius:99px; }
+.social-post {
+  flex:0 0 clamp(280px,34%,390px);
+  min-width:0;
+  min-height:220px;
+  display:flex;
+  flex-direction:column;
+  padding:20px;
+  border:1px solid #e8e1ed;
+  background:#fff;
+  scroll-snap-align:start;
+}
 .social-post-top { display:flex; align-items:center; gap:10px; min-width:0; }
 .social-avatar { width:34px; height:34px; flex:0 0 34px; display:grid; place-items:center; border-radius:50%; background:#eee8f4; color:#67517f; font-family:Georgia,serif; font-size:17px; }
 .social-post-top div { display:flex; flex:1; flex-direction:column; min-width:0; gap:3px; }
@@ -1164,7 +1189,8 @@ h1 em,h2 em { color:var(--purple);font-family:"DM Serif Display",Georgia,serif;f
 .social-post-footer { display:flex; align-items:center; gap:16px; padding-top:12px; border-top:1px solid #eeeaf1; color:#766c81; font-size:9px; }
 .social-post-footer small { margin-left:auto; color:#a49baa; font-size:8px; text-transform:uppercase; letter-spacing:.08em; }
 @media (max-width: 760px) {
-  .social-feed-grid { grid-template-columns:1fr; }
+  .social-feed-grid { gap:12px; }
+  .social-post { flex-basis:min(82vw,360px); }
   .social-feed-pane { padding:22px; }
 }
 @media (max-width: 480px) {
