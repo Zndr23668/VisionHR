@@ -124,6 +124,16 @@
       "source": "/backend-portal/:path*",
       "destination": "/admin/",
       "permanent": true
+    },
+    {
+      "source": "/services/",
+      "destination": "/our-services/",
+      "permanent": true
+    },
+    {
+      "source": "/get-a-quote/:path*",
+      "destination": "/contact-us/",
+      "permanent": true
     }
   ]
 }
